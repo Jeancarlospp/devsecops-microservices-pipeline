@@ -15,10 +15,14 @@ import sys
 from pathlib import Path
 
 from . import ErrorVulnminer, __version__
+from .integracion import datos_integracion
 
 EXITO = 0
 VULNERABILIDADES = 1
 ERROR_EJECUCION = 2
+RESULTADO_GENERAL = {EXITO: "APROBADO", VULNERABILIDADES: "RECHAZADO", ERROR_EJECUCION: "ERROR"}
+# Política acordada por el equipo: cualquier hallazgo bloquea el merge (T1.5 la hace configurable con --fail-on).
+POLITICA = "cualquiera"
 
 
 def _lista(valor, validos, nombre):
@@ -29,10 +33,30 @@ def _lista(valor, validos, nombre):
     return elementos
 
 
+def _carpeta_salida(output):
+    salida = Path(output)
+    salida = salida if salida.is_absolute() else Path.cwd() / salida
+    salida.mkdir(parents=True, exist_ok=True)
+    # Un reporte de una ejecución anterior nunca debe quedar junto al de esta.
+    for nombre in ("analisis.json", "analisis.html"):
+        (salida / nombre).unlink(missing_ok=True)
+    return salida
+
+
+def _cabecera(raiz, base, codigo, total_hallazgos):
+    """Datos de la integración y decisión del análisis: van al inicio del reporte JSON."""
+    return {
+        **datos_integracion(raiz, base),
+        "resultado_general": RESULTADO_GENERAL[codigo],
+        "politica": POLITICA,
+        "total_hallazgos": total_hallazgos,
+    }
+
+
 def comando_scan(args):
     from .analizador import analizar_proyecto, cargar_modelo
     from .cambios import archivos_modificados
-    from .reportes import consola, escribir_html, escribir_json
+    from .reportes import consola, encabezado, escribir_html, escribir_json
 
     raiz = Path(args.ruta).resolve()
     if not raiz.is_dir():
@@ -52,10 +76,10 @@ def comando_scan(args):
     resultado = analizar_proyecto(
         raiz, modelo, estandares, args.threshold, args.include_tests, progreso, solo_archivos=modificados
     )
-    salida = Path(args.output)
-    if not salida.is_absolute():
-        salida = Path.cwd() / salida
-    salida.mkdir(parents=True, exist_ok=True)
+    codigo = VULNERABILIDADES if resultado["hallazgos"] else EXITO
+    # Mismo orden que el reporte de error: encabezado, integración y decisión, y después el análisis.
+    resultado = {**encabezado(raiz), **_cabecera(raiz, args.base, codigo, len(resultado["hallazgos"])), **resultado}
+    salida = _carpeta_salida(args.output)
     rutas = []
     if "json" in formatos:
         rutas.append(escribir_json(resultado, salida / "analisis.json"))
@@ -63,8 +87,25 @@ def comando_scan(args):
         rutas.append(escribir_html(resultado, salida / "analisis.html"))
     rel = [p.relative_to(Path.cwd()) if p.is_relative_to(Path.cwd()) else p for p in rutas]
     print(consola(resultado, rel, max_hallazgos=args.max_console, detalle=not args.summary))
-    # Política por defecto: cualquier hallazgo bloquea el merge (T1.5 la hace configurable con --fail-on).
-    return VULNERABILIDADES if resultado["hallazgos"] else EXITO
+    return codigo
+
+
+def _escribir_reporte_de_error(args, detalle):
+    """Si el análisis falla, deja igualmente analisis.json con resultado ERROR como evidencia (E08).
+
+    Siempre es JSON, sin importar --format, porque es el reporte que lee el pipeline.
+    """
+    if args.comando != "scan":
+        return
+    try:
+        from .reportes import encabezado, volcar_json
+
+        raiz = Path(args.ruta).resolve()
+        reporte = {**encabezado(raiz), **_cabecera(raiz, args.base, ERROR_EJECUCION, None), "error": detalle}
+        volcar_json(reporte, _carpeta_salida(args.output) / "analisis.json")
+    except Exception as e:
+        # Escribir la evidencia no debe cambiar el resultado: el análisis ya terminó con código 2.
+        print(f"aviso: no se pudo escribir el reporte de error ({type(e).__name__}: {e})", file=sys.stderr)
 
 
 def comando_fragmento(args):
@@ -227,6 +268,7 @@ def main(argv=None):
         # Cualquier otro fallo también bloquea el merge, pero sin mostrar el traceback crudo.
         detalle = f"error interno ({type(e).__name__}: {e})"
     print(f"error de ejecución: {detalle}. El análisis no se completó.", file=sys.stderr)
+    _escribir_reporte_de_error(args, detalle)
     return ERROR_EJECUCION
 
 

@@ -3,9 +3,11 @@
 import html
 import json
 from collections import Counter, defaultdict
+from datetime import datetime
 from pathlib import Path
 
-from .catalogo import API2023, OWASP2025, nombre_categoria
+from . import __version__
+from .catalogo import API2023, OWASP2025, PENDIENTE, nombre_categoria
 from .severidad import NIVELES
 
 LINEA = "=" * 40
@@ -96,20 +98,41 @@ def consola(resultado, rutas=(), max_hallazgos=None, detalle=True):
 # ---------------------------------------------------------------------------------------------
 # JSON
 # ---------------------------------------------------------------------------------------------
+def encabezado(raiz):
+    """Campos con los que empieza todo reporte, tanto el de un análisis como el de un error."""
+    return {
+        "herramienta": "vulnminer",
+        "version": __version__,
+        "fecha": datetime.now().isoformat(timespec="seconds"),
+        "proyecto": raiz.name,
+        "ruta": str(raiz),
+    }
+
+
+def volcar_json(datos, ruta):
+    Path(ruta).write_text(json.dumps(datos, indent=2, ensure_ascii=False), encoding="utf-8")
+    return ruta
+
+
 def escribir_json(resultado, ruta):
     datos = dict(resultado)
     datos["resumen"] = dict(resultado["resumen"])
-    datos["resumen"]["por_severidad"] = dict(Counter(h["severidad"] for h in resultado["hallazgos"]))
-    datos["resumen"]["por_microservicio"] = dict(Counter(h["microservicio"] for h in resultado["hallazgos"]))
+    # Todas las severidades y todos los microservicios aparecen, aunque tengan 0 hallazgos.
+    por_severidad = Counter(h["severidad"] for h in resultado["hallazgos"])
+    datos["resumen"]["por_severidad"] = {nivel: por_severidad[nivel] for nivel in reversed(NIVELES)}
+    por_microservicio = Counter(h["microservicio"] for h in resultado["hallazgos"])
+    datos["resumen"]["por_microservicio"] = {
+        **{m["nombre"]: 0 for m in resultado["microservicios"]},
+        **por_microservicio,
+    }
     por_cat = Counter()
     for h in resultado["hallazgos"]:
         for c in h["owasp_top10"] + h["owasp_api"]:
             por_cat[c["codigo"]] += 1
-        if not h["owasp_top10"] and not h["owasp_api"]:
-            por_cat["pendiente de revisión"] += 1
+        if h["categoria"]["codigo"] == PENDIENTE:
+            por_cat[PENDIENTE] += 1
     datos["resumen"]["por_categoria"] = dict(por_cat)
-    Path(ruta).write_text(json.dumps(datos, indent=2, ensure_ascii=False), encoding="utf-8")
-    return ruta
+    return volcar_json(datos, ruta)
 
 
 # ---------------------------------------------------------------------------------------------

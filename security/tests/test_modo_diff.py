@@ -106,4 +106,4 @@ def test_referencia_base_inexistente_termina_con_2(repo, tmp_path):
 
     assert proceso.returncode == 2
     assert "no existe en el repositorio" in proceso.stderr
-    assert reporte is None
+    assert reporte["resultado_general"] == "ERROR"

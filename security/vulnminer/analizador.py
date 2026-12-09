@@ -11,16 +11,16 @@
 import time
 from collections import Counter
 from dataclasses import asdict, dataclass, field
-from datetime import datetime
 from pathlib import Path
 
-from . import ErrorVulnminer, __version__
+from . import ErrorVulnminer
 from . import caracteristicas as C
 from .catalogo import (
     API2023,
     DESCRIPCION_CATEGORIA,
     DESCRIPCION_PATRON,
     OWASP2025,
+    PENDIENTE,
     RECOMENDACION_CATEGORIA,
     conocimiento,
     nombre_categoria,
@@ -28,6 +28,7 @@ from .catalogo import (
 )
 from .descubrimiento import descubrir, es_generado, leer_texto, marcar_frontend, resumen_servicio
 from .modelo import NOMBRES_ALGORITMO
+from .reportes import encabezado
 from .segmentacion import segmentar
 from .severidad import NIVELES, estado, estimar
 
@@ -40,6 +41,7 @@ class Hallazgo:
     microservicio: str
     archivo: str
     linea: int
+    categoria: dict
     linea_inicio: int
     linea_fin: int
     unidad: str
@@ -55,6 +57,18 @@ class Hallazgo:
     recomendacion: str
     estado: str
     categoria_sugerida: dict = field(default_factory=dict)
+
+
+CATEGORIA_PENDIENTE = {"codigo": PENDIENTE, "nombre": "Categoría pendiente de revisión", "probabilidad": None}
+
+
+def _categorias(predichas):
+    return [{"codigo": c, "nombre": nombre_categoria(c), "probabilidad": round(q, 3)} for c, q in predichas]
+
+
+def _categoria_principal(owasp_top10, owasp_api):
+    """Categoría de mayor probabilidad entre OWASP Top 10:2025 y API Security Top 10:2023."""
+    return max([*owasp_top10, *owasp_api], key=lambda c: c["probabilidad"], default=CATEGORIA_PENDIENTE)
 
 
 def cargar_modelo(ruta=None):
@@ -231,11 +245,13 @@ def analizar_proyecto(
             if n in d["activos"] or n.startswith("x_")
         ]
         derivadas = sorted(a for a in d["activos"] if a.startswith("x_"))
+        owasp_top10, owasp_api = _categorias(d["t10"]), _categorias(d["api"])
         h = Hallazgo(
             id="",
             microservicio=s.nombre,
             archivo=u.archivo,
             linea=d["linea"],
+            categoria=_categoria_principal(owasp_top10, owasp_api),
             linea_inicio=u.linea_inicio,
             linea_fin=u.linea_fin,
             unidad=u.nombre,
@@ -253,10 +269,8 @@ def analizar_proyecto(
                 if p["probabilidad_combinada"] is None
                 else round(p["probabilidad_combinada"], 3),
             },
-            owasp_top10=[
-                {"codigo": c, "nombre": nombre_categoria(c), "probabilidad": round(q, 3)} for c, q in d["t10"]
-            ],
-            owasp_api=[{"codigo": c, "nombre": nombre_categoria(c), "probabilidad": round(q, 3)} for c, q in d["api"]],
+            owasp_top10=owasp_top10,
+            owasp_api=owasp_api,
             cwe={"id": cwe, "nombre": nombre_cwe(cwe)} if cwe else {},
             confianza=round(p["probabilidad"], 3),
             severidad=sev,
@@ -276,11 +290,7 @@ def analizar_proyecto(
 
     seleccion = [c for e in estandares for c in (OWASP2025 if e == "owasp2025" else API2023)]
     return {
-        "herramienta": "vulnminer",
-        "version": __version__,
-        "fecha": datetime.now().isoformat(timespec="seconds"),
-        "proyecto": raiz.name,
-        "ruta": str(raiz),
+        **encabezado(raiz),
         "estandares": list(estandares),
         "alcance": "proyecto completo" if solo_archivos is None else "archivos modificados",
         "modelo": {

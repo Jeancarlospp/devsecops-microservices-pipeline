@@ -27,7 +27,7 @@
 | F0 | Bootstrap del repositorio y configuración de GitHub | Jeancarlo | — | ⬜ |
 | T1.1 | Motor vulnminer incorporado al repo | Jeancarlo | F0 | ✅ |
 | T1.2 | Códigos de salida 0 / 1 / 2 | Jeancarlo | T1.1 | ✅ |
-| T1.3 | Modo diff (`--base`) | Jeancarlo | T1.2 | ⬜ |
+| T1.3 | Modo diff (`--base`) | Jeancarlo | T1.2 | ✅ |
 | T1.4 | Reporte JSON completo | Jeancarlo | T1.3 | ⬜ |
 | T1.5 | Política de bloqueo e integridad del modelo | Jeancarlo | T1.4 | ⬜ |
 | T2.0 | Estructura de servicios, contrato de API y docker-compose | Alexander | F0 | ⬜ |
@@ -181,17 +181,31 @@ se quedan en el repo del laboratorio.
 ### T1.4 · Reporte JSON completo
 
 - **Rama:** `feature/t14-reporte-json`
-- **Cubre:** 4.3 req. 7 y 10 · entregable 7.
+- **Cubre:** 4.3 req. 7 y 10 · entregable 7 · 4.5.1 (datos que usará la notificación) · E08.
 - **Commits**
   1. `feat(vulnminer): agrega commit, PR, ramas y resultado general al reporte JSON`
-     (commit de `GITHUB_SHA` o de `git rev-parse HEAD`; PR y ramas desde variables de entorno del pipeline).
-  2. `feat(vulnminer): agrega resumen por microservicio, categoría y severidad`
+     (incluye el reporte mínimo con `resultado_general: ERROR` cuando el análisis falla).
+  2. `feat(vulnminer): agrega la categoría principal de cada hallazgo y el resumen completo`
+     (por microservicio, categoría y severidad, con todos los microservicios analizados y todas las severidades).
   3. `docs(vulnminer): publica el esquema del reporte en security/esquema-reporte.json`
   4. `test(vulnminer): valida el reporte contra el esquema`
 - **Campos mínimos de cada hallazgo:** `microservicio`, `archivo`, `linea`, `categoria` (OWASP 2025 / API 2023),
   `severidad`, `descripcion`, `confianza`, `recomendacion`.
 - **Campos globales:** `commit`, `pull_request`, `rama_origen`, `rama_destino`, `resultado_general`
   (`APROBADO` | `RECHAZADO` | `ERROR`), `politica`, `total_hallazgos`, `resumen`.
+- **Decisiones (acordadas al iniciar la tarea)**
+  - **Origen del commit, PR y ramas.** En un `pull_request`, `GITHUB_SHA` es un commit de merge temporal que nadie
+    reconoce. Por eso se leen del evento del PR (archivo de `GITHUB_EVENT_PATH`): `pull_request.head.sha`,
+    `number`, `head.ref` y `base.ref`. Fuera de GitHub Actions: `git rev-parse HEAD`, la rama actual y la
+    referencia de `--base`. El pipeline no necesita configurar nada adicional.
+  - **Reporte también ante error.** Si el análisis falla (código 2), se escribe igualmente `analisis.json` con
+    `resultado_general: ERROR`, el mensaje de error y los datos del commit y del PR: es la evidencia de E08.
+  - **`categoria` de cada hallazgo.** Es la categoría principal (mayor probabilidad entre OWASP Top 10:2025 y
+    API Security Top 10:2023) con código y nombre. Si el modelo no asignó ninguna, la categoría es
+    «pendiente de revisión». Se conservan las listas completas `owasp_top10` y `owasp_api`.
+  - **Dependencia de pruebas.** `jsonschema` (versión fijada) solo en `security/requirements-dev.txt`.
+- **Criterios:** el reporte de un análisis limpio, uno con hallazgos, uno en modo diff y uno con error cumplen el
+  esquema; `resultado_general` coincide con el código de salida (0 → `APROBADO`, 1 → `RECHAZADO`, 2 → `ERROR`).
 
 ### T1.5 · Política de bloqueo e integridad del modelo
 
