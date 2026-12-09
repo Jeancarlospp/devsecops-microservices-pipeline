@@ -14,7 +14,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from . import __version__
+from . import ErrorVulnminer, __version__
 from . import caracteristicas as C
 from .catalogo import (
     API2023,
@@ -61,9 +61,15 @@ def cargar_modelo(ruta=None):
     from .modelo import ModeloVulnminer
 
     ruta = Path(ruta) if ruta else RUTA_MODELO
-    if not ruta.exists():
-        raise FileNotFoundError(f"No se encontró el modelo entrenado en {ruta}. Ejecute scripts/entrenar.py")
-    return ModeloVulnminer.cargar(ruta)
+    if not ruta.is_file():
+        raise ErrorVulnminer(f"no se encontró el modelo entrenado en {ruta}")
+    try:
+        modelo = ModeloVulnminer.cargar(ruta)
+    except Exception as e:
+        raise ErrorVulnminer(f"el modelo {ruta} está dañado o no es compatible ({type(e).__name__})") from e
+    if not isinstance(modelo, ModeloVulnminer):
+        raise ErrorVulnminer(f"{ruta} no contiene un modelo de vulnminer")
+    return modelo
 
 
 def _fragmento(lineas_archivo, linea, contexto=2):

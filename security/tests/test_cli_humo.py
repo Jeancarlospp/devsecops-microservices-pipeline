@@ -32,7 +32,7 @@ def test_huella_del_modelo_coincide_con_la_registrada():
 def test_proyecto_vulnerable_reporta_inyeccion_y_deserializacion(escanear):
     proceso, reporte = escanear("vulnerable")
 
-    assert proceso.returncode == 0, proceso.stderr
+    assert proceso.returncode == 1, proceso.stderr
     categorias_por_archivo = {h["archivo"]: codigos_categoria(h) for h in reporte["hallazgos"]}
     assert "A05:2025" in categorias_por_archivo["servicio-demo/buscar.js"]
     assert "A08:2025" in categorias_por_archivo["servicio-demo/app.py"]

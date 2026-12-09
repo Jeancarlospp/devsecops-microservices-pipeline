@@ -25,7 +25,7 @@
 | ID | Tarea | Responsable | Depende de | Estado |
 |---|---|---|---|---|
 | F0 | Bootstrap del repositorio y configuración de GitHub | Jeancarlo | — | ⬜ |
-| T1.1 | Motor vulnminer incorporado al repo | Jeancarlo | F0 | ⬜ |
+| T1.1 | Motor vulnminer incorporado al repo | Jeancarlo | F0 | ✅ |
 | T1.2 | Códigos de salida 0 / 1 / 2 | Jeancarlo | T1.1 | ⬜ |
 | T1.3 | Modo diff (`--base`) | Jeancarlo | T1.2 | ⬜ |
 | T1.4 | Reporte JSON completo | Jeancarlo | T1.3 | ⬜ |
@@ -105,13 +105,13 @@ Como el hook `no-commit-to-branch` ya está activo, se usa `SKIP=no-commit-to-br
 
 **Configuración en GitHub (manual, en este orden)**
 
-- [ ] `git push origin main` con los commits anteriores.
-- [ ] Crear `dev` y `test` desde `main`: `git switch -c dev && git push -u origin dev`, luego lo mismo para `test`.
-- [ ] *Settings → General*: rama por defecto **`dev`**; en *Pull Requests* dejar solo **Allow merge commits**;
+- [x] `git push origin main` con los commits anteriores.
+- [x] Crear `dev` y `test` desde `main`: `git switch -c dev && git push -u origin dev`, luego lo mismo para `test`.
+- [x] *Settings → General*: rama por defecto **`dev`**; en *Pull Requests* dejar solo **Allow merge commits**;
       activar **Automatically delete head branches**.
-- [ ] *Settings → Actions → General*: **Require approval for all external contributors**;
+- [x] *Settings → Actions → General*: **Require approval for all external contributors**;
       *Workflow permissions* = **Read repository contents**; desmarcar **Allow GitHub Actions to create and approve pull requests**.
-- [ ] *Settings → Rules → Rulesets → New branch ruleset* `proteccion-ramas-principales`:
+- [x] *Settings → Rules → Rulesets → New branch ruleset* `proteccion-ramas-principales`:
       Enforcement **Active**, bypass list **vacía**, objetivo `dev`, `test`, `main`; activar
       **Restrict deletions**, **Block force pushes**, **Require a pull request before merging** (0 aprobaciones por ahora).
       Los *status checks* obligatorios se agregan en T3.6.

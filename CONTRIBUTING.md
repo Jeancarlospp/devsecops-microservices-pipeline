@@ -31,9 +31,12 @@ git switch -c feature/t22-productos      # nombre exacto en docs/PLAN.md
 # ... commits ...
 
 python scripts/check.py                  # debe terminar en 0 (Windows: py -3.12 scripts/check.py)
-git push -u origin HEAD
-gh pr create --base dev --reviewer Jeancarlospp
+git push -u origin HEAD                  # el push lo haces tú, no la IA
 ```
+
+El PR se crea desde la web de GitHub (botón **Compare & pull request**): base `dev`, plantilla completa
+y revisor `Jeancarlospp` (o `josu4ss` si el autor es Jeancarlo). Los commits no llevan `Co-Authored-By`
+de la IA.
 
 Si `dev` avanzó mientras trabajabas, actualiza **tu** rama, nunca la protegida:
 
