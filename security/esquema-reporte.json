@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Reporte de vulnminer (analisis.json)",
+  "description": "Reporte del análisis de seguridad de una solicitud de integración (sección 4.3, requisito 7 del enunciado). Si resultado_general es ERROR, el análisis no se completó y el reporte solo trae los datos de la integración y el error.",
+  "type": "object",
+  "required": [
+    "herramienta",
+    "version",
+    "fecha",
+    "commit",
+    "pull_request",
+    "rama_origen",
+    "rama_destino",
+    "resultado_general",
+    "politica",
+    "total_hallazgos",
+    "proyecto",
+    "ruta"
+  ],
+  "properties": {
+    "herramienta": { "const": "vulnminer" },
+    "version": { "type": "string" },
+    "fecha": { "type": "string", "description": "Fecha y hora local del análisis (ISO 8601)." },
+    "commit": { "type": ["string", "null"], "description": "Último commit de la rama analizada." },
+    "pull_request": { "type": ["integer", "null"], "description": "Número del Pull Request; null fuera de GitHub Actions." },
+    "rama_origen": { "type": ["string", "null"] },
+    "rama_destino": { "type": ["string", "null"] },
+    "resultado_general": {
+      "enum": ["APROBADO", "RECHAZADO", "ERROR"],
+      "description": "Coincide con el código de salida: 0 APROBADO, 1 RECHAZADO, 2 ERROR."
+    },
+    "politica": {
+      "enum": ["cualquiera", "baja", "media", "alta", "critica"],
+      "description": "Severidad mínima que bloquea el merge; cualquiera = todo hallazgo bloquea."
+    },
+    "total_hallazgos": { "type": ["integer", "null"], "minimum": 0 },
+    "proyecto": { "type": "string" },
+    "ruta": { "type": "string" },
+    "alcance": { "enum": ["proyecto completo", "archivos modificados"] },
+    "estandares": { "type": "array", "items": { "enum": ["owasp2025", "api2023"] } },
+    "modelo": { "type": "object" },
+    "resumen": { "$ref": "#/$defs/resumen" },
+    "microservicios": { "type": "array", "items": { "$ref": "#/$defs/microservicio" } },
+    "hallazgos": { "type": "array", "items": { "$ref": "#/$defs/hallazgo" } },
+    "categorias": { "type": "object" },
+    "error": { "type": "string", "description": "Motivo por el que el análisis no se completó." }
+  },
+  "if": { "properties": { "resultado_general": { "const": "ERROR" } } },
+  "then": {
+    "required": ["error"],
+    "properties": { "total_hallazgos": { "type": "null" } }
+  },
+  "else": {
+    "required": ["alcance", "estandares", "modelo", "resumen", "microservicios", "hallazgos", "categorias"],
+    "properties": { "total_hallazgos": { "type": "integer" } }
+  },
+  "$defs": {
+    "categoria": {
+      "type": "object",
+      "required": ["codigo", "nombre", "probabilidad"],
+      "properties": {
+        "codigo": {
+          "type": "string",
+          "pattern": "^(A(0[1-9]|10):2025|API([1-9]|10):2023|pendiente de revisión)$"
+        },
+        "nombre": { "type": "string" },
+        "probabilidad": { "type": ["number", "null"], "minimum": 0, "maximum": 1 }
+      }
+    },
+    "hallazgo": {
+      "type": "object",
+      "required": [
+        "id",
+        "microservicio",
+        "archivo",
+        "linea",
+        "categoria",
+        "owasp_top10",
+        "owasp_api",
+        "severidad",
+        "descripcion",
+        "confianza",
+        "recomendacion",
+        "estado"
+      ],
+      "properties": {
+        "id": { "type": "string", "pattern": "^VM-[0-9]{3,}$" },
+        "microservicio": { "type": "string", "minLength": 1 },
+        "archivo": { "type": "string", "minLength": 1 },
+        "linea": { "type": "integer", "minimum": 1 },
+        "categoria": { "$ref": "#/$defs/categoria" },
+        "owasp_top10": { "type": "array", "items": { "$ref": "#/$defs/categoria" } },
+        "owasp_api": { "type": "array", "items": { "$ref": "#/$defs/categoria" } },
+        "cwe": { "type": "object" },
+        "severidad": { "enum": ["Crítica", "Alta", "Media", "Baja"] },
+        "descripcion": { "type": "string", "minLength": 1 },
+        "confianza": { "type": "number", "minimum": 0, "maximum": 1 },
+        "recomendacion": { "type": "string", "minLength": 1 },
+        "estado": { "type": "string" }
+      }
+    },
+    "microservicio": {
+      "type": "object",
+      "required": ["nombre", "ruta", "archivos_analizados"],
+      "properties": {
+        "nombre": { "type": "string" },
+        "ruta": { "type": "string" },
+        "archivos_analizados": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "resumen": {
+      "type": "object",
+      "required": ["hallazgos", "archivos_analizados", "por_severidad", "por_microservicio", "por_categoria"],
+      "properties": {
+        "hallazgos": { "type": "integer", "minimum": 0 },
+        "archivos_analizados": { "type": "integer", "minimum": 0 },
+        "por_severidad": {
+          "type": "object",
+          "required": ["Crítica", "Alta", "Media", "Baja"],
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        },
+        "por_microservicio": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } },
+        "por_categoria": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } }
+      }
+    }
+  }
+}

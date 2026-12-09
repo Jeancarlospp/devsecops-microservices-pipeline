@@ -73,6 +73,21 @@ python -m vulnminer scan ../services --base origin/dev --fail-on cualquiera --ou
 | 1 | Vulnerabilidades que incumplen la política: el merge se bloquea | T1.2 |
 | 2 | Error de ejecución: el merge se bloquea preventivamente | T1.2 |
 
+## Reporte JSON
+
+`scan` escribe `analisis.json` en la carpeta de `--output`, también cuando el análisis falla. Su estructura está
+definida en [`esquema-reporte.json`](esquema-reporte.json) (JSON Schema 2020-12).
+
+- **Integración:** `commit`, `pull_request`, `rama_origen`, `rama_destino`. En GitHub Actions se toman del evento
+  del Pull Request (`GITHUB_EVENT_PATH`); fuera de Actions, de git (`pull_request` queda en `null`).
+- **Decisión:** `resultado_general` (`APROBADO`, `RECHAZADO` o `ERROR`, igual que el código de salida 0, 1 o 2),
+  `politica` y `total_hallazgos`. Con `ERROR`, el reporte trae además `error` con el motivo.
+- **Hallazgos:** `microservicio`, `archivo`, `linea`, `categoria` (la principal entre OWASP Top 10:2025 y
+  API Security Top 10:2023, o «pendiente de revisión»), `severidad`, `descripcion`, `confianza`,
+  `recomendacion`, más las listas completas `owasp_top10` y `owasp_api`, la CWE y la evidencia.
+- **Resumen:** totales por severidad, por microservicio y por categoría (las severidades y los microservicios
+  aparecen aunque estén en 0).
+
 ## Verificar la integridad del modelo
 
 ```bash
