@@ -4,6 +4,8 @@ import json
 import subprocess
 
 from conftest import CARPETA_SECURITY
+from vulnminer.analizador import _categoria_principal
+from vulnminer.catalogo import PENDIENTE
 
 
 def commit_actual() -> str:
@@ -62,3 +64,26 @@ def test_si_el_analisis_falla_deja_un_reporte_con_resultado_error(escanear):
     assert reporte["total_hallazgos"] is None
     assert "no se encontró el modelo" in reporte["error"]
     assert reporte["commit"] == commit_actual()
+
+
+def test_cada_hallazgo_tiene_la_categoria_de_mayor_probabilidad(escanear):
+    _, reporte = escanear("vulnerable")
+
+    for hallazgo in reporte["hallazgos"]:
+        candidatas = hallazgo["owasp_top10"] + hallazgo["owasp_api"]
+        mejor = max(candidatas, key=lambda c: c["probabilidad"])
+        assert hallazgo["categoria"] == mejor
+
+
+def test_sin_categoria_asignada_queda_pendiente_de_revision():
+    assert _categoria_principal([], [])["codigo"] == PENDIENTE
+    assert _categoria_principal([("A05:2025", 0.4)], [("API1:2023", 0.9)])["codigo"] == "API1:2023"
+
+
+def test_resumen_incluye_todas_las_severidades_y_microservicios_aunque_esten_en_cero(escanear):
+    _, reporte = escanear("limpio")
+
+    resumen = reporte["resumen"]
+    assert resumen["por_severidad"] == {"Crítica": 0, "Alta": 0, "Media": 0, "Baja": 0}
+    assert resumen["por_microservicio"] == {m["nombre"]: 0 for m in reporte["microservicios"]}
+    assert resumen["por_microservicio"]

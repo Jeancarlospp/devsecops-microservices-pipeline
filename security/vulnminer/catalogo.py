@@ -14,6 +14,9 @@ from pathlib import Path
 
 DATOS = Path(__file__).with_name("datos")
 
+# Hallazgo sin categoría asignada por el modelo: lo revisa una persona.
+PENDIENTE = "pendiente de revisión"
+
 OWASP2025 = {
     "A01:2025": ("Pérdida de control de acceso", "Broken Access Control"),
     "A02:2025": ("Configuración de seguridad incorrecta", "Security Misconfiguration"),

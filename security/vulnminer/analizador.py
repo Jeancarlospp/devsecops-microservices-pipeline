@@ -21,6 +21,7 @@ from .catalogo import (
     DESCRIPCION_CATEGORIA,
     DESCRIPCION_PATRON,
     OWASP2025,
+    PENDIENTE,
     RECOMENDACION_CATEGORIA,
     conocimiento,
     nombre_categoria,
@@ -40,6 +41,7 @@ class Hallazgo:
     microservicio: str
     archivo: str
     linea: int
+    categoria: dict
     linea_inicio: int
     linea_fin: int
     unidad: str
@@ -55,6 +57,15 @@ class Hallazgo:
     recomendacion: str
     estado: str
     categoria_sugerida: dict = field(default_factory=dict)
+
+
+def _categoria_principal(t10, api):
+    """Categoría de mayor probabilidad entre OWASP Top 10:2025 y API Security Top 10:2023."""
+    candidatas = [*t10, *api]
+    if not candidatas:
+        return {"codigo": PENDIENTE, "nombre": "Categoría pendiente de revisión", "probabilidad": None}
+    codigo, probabilidad = max(candidatas, key=lambda c: c[1])
+    return {"codigo": codigo, "nombre": nombre_categoria(codigo), "probabilidad": round(probabilidad, 3)}
 
 
 def cargar_modelo(ruta=None):
@@ -236,6 +247,7 @@ def analizar_proyecto(
             microservicio=s.nombre,
             archivo=u.archivo,
             linea=d["linea"],
+            categoria=_categoria_principal(d["t10"], d["api"]),
             linea_inicio=u.linea_inicio,
             linea_fin=u.linea_fin,
             unidad=u.nombre,
