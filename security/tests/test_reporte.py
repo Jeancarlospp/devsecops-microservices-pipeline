@@ -3,7 +3,8 @@
 import json
 import subprocess
 
-from conftest import CARPETA_SECURITY
+from conftest import CARPETA_SECURITY, FIXTURES
+from vulnminer import cli, reportes
 from vulnminer.analizador import _categoria_principal
 from vulnminer.catalogo import PENDIENTE
 
@@ -71,8 +72,8 @@ def test_cada_hallazgo_tiene_la_categoria_de_mayor_probabilidad(escanear):
 
     for hallazgo in reporte["hallazgos"]:
         candidatas = hallazgo["owasp_top10"] + hallazgo["owasp_api"]
-        mejor = max(candidatas, key=lambda c: c["probabilidad"])
-        assert hallazgo["categoria"] == mejor
+        assert hallazgo["categoria"] in candidatas
+        assert hallazgo["categoria"]["probabilidad"] == max(c["probabilidad"] for c in candidatas)
 
 
 def test_sin_categoria_asignada_queda_pendiente_de_revision():
@@ -87,3 +88,40 @@ def test_resumen_incluye_todas_las_severidades_y_microservicios_aunque_esten_en_
     assert resumen["por_severidad"] == {"Crítica": 0, "Alta": 0, "Media": 0, "Baja": 0}
     assert resumen["por_microservicio"] == {m["nombre"]: 0 for m in reporte["microservicios"]}
     assert resumen["por_microservicio"]
+
+
+def test_un_evento_de_pull_request_malformado_no_interrumpe_el_analisis(escanear, tmp_path):
+    evento = tmp_path / "evento.json"
+    evento.write_text(json.dumps({"pull_request": {"number": 3, "head": "no-es-un-objeto"}}), encoding="utf-8")
+
+    proceso, reporte = escanear("limpio", entorno={"GITHUB_EVENT_PATH": str(evento)})
+
+    assert proceso.returncode == 0, proceso.stderr
+    assert reporte["pull_request"] == 3
+    assert reporte["commit"] is None
+
+
+def test_el_reporte_de_error_reemplaza_los_reportes_de_una_ejecucion_anterior(escanear, tmp_path):
+    escanear("limpio", "--format", "json,html")
+
+    escanear("limpio", "--modelo", "no-existe.joblib")
+
+    assert not (tmp_path / "analisis.html").exists()
+    reporte = json.loads((tmp_path / "analisis.json").read_text(encoding="utf-8"))
+    assert reporte["resultado_general"] == "ERROR"
+
+
+def test_cualquier_fallo_posterior_deja_el_reporte_en_error_como_el_codigo_de_salida(tmp_path, monkeypatch, capsys):
+    def falla(*_args, **_kwargs):
+        raise OSError("disco lleno")
+
+    monkeypatch.delenv("GITHUB_EVENT_PATH", raising=False)
+    monkeypatch.setattr(reportes, "escribir_html", falla)
+
+    codigo = cli.main(["scan", str(FIXTURES / "limpio"), "--format", "json,html", "--output", str(tmp_path), "-q"])
+
+    capsys.readouterr()
+    reporte = json.loads((tmp_path / "analisis.json").read_text(encoding="utf-8"))
+    assert codigo == 2
+    assert reporte["resultado_general"] == "ERROR"
+    assert "disco lleno" in reporte["error"]

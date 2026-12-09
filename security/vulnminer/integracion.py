@@ -31,22 +31,38 @@ def _git_o_nada(directorio: Path, *argumentos: str) -> str | None:
         return None
 
 
+def _objeto(valor) -> dict:
+    return valor if isinstance(valor, dict) else {}
+
+
+def _nombre_de_rama(directorio: Path, referencia: str | None) -> str | None:
+    """``origin/dev`` o ``dev`` → ``dev``; un commit o ``HEAD~3`` no es una rama → ``None``."""
+    if not referencia or referencia.startswith("-"):
+        return None
+    completa = _git_o_nada(directorio, "rev-parse", "--symbolic-full-name", referencia) or ""
+    if completa.startswith("refs/heads/"):
+        return completa.removeprefix("refs/heads/")
+    if completa.startswith("refs/remotes/"):
+        return completa.removeprefix("refs/remotes/").split("/", 1)[-1]
+    return None
+
+
 def datos_integracion(raiz: Path, base: str | None = None) -> dict:
     """Commit, Pull Request y ramas de la integración analizada (``None`` si no se pueden saber)."""
     pull_request = _pull_request_del_evento()
     if pull_request:
-        cabeza, destino = pull_request.get("head") or {}, pull_request.get("base") or {}
+        cabeza, destino = _objeto(pull_request.get("head")), _objeto(pull_request.get("base"))
         return {
             "commit": cabeza.get("sha"),
             "pull_request": pull_request.get("number"),
             "rama_origen": cabeza.get("ref"),
             "rama_destino": destino.get("ref"),
         }
-    directorio = raiz if raiz.is_dir() else Path.cwd()
-    rama = _git_o_nada(directorio, "rev-parse", "--abbrev-ref", "HEAD")
+    if not raiz.is_dir():
+        return {"commit": None, "pull_request": None, "rama_origen": None, "rama_destino": None}
     return {
-        "commit": _git_o_nada(directorio, "rev-parse", "HEAD"),
+        "commit": _git_o_nada(raiz, "rev-parse", "HEAD"),
         "pull_request": None,
-        "rama_origen": None if rama == "HEAD" else rama,
-        "rama_destino": base,
+        "rama_origen": _nombre_de_rama(raiz, "HEAD"),
+        "rama_destino": _nombre_de_rama(raiz, base),
     }

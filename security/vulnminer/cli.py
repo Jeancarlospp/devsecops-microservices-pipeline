@@ -37,7 +37,12 @@ def _lista(valor, validos, nombre):
 
 def _carpeta_salida(output):
     salida = Path(output)
-    return salida if salida.is_absolute() else Path.cwd() / salida
+    salida = salida if salida.is_absolute() else Path.cwd() / salida
+    salida.mkdir(parents=True, exist_ok=True)
+    # Un reporte de una ejecución anterior nunca debe quedar junto al de esta.
+    for nombre in ("analisis.json", "analisis.html"):
+        (salida / nombre).unlink(missing_ok=True)
+    return salida
 
 
 def _cabecera(raiz, base, codigo, total_hallazgos):
@@ -77,7 +82,6 @@ def comando_scan(args):
     inicio = {clave: resultado[clave] for clave in ("herramienta", "version", "fecha")}
     resultado = {**inicio, **_cabecera(raiz, args.base, codigo, len(resultado["hallazgos"])), **resultado}
     salida = _carpeta_salida(args.output)
-    salida.mkdir(parents=True, exist_ok=True)
     rutas = []
     if "json" in formatos:
         rutas.append(escribir_json(resultado, salida / "analisis.json"))
@@ -89,25 +93,28 @@ def comando_scan(args):
 
 
 def _escribir_reporte_de_error(args, detalle):
-    """Si el análisis falla, deja igualmente analisis.json con resultado ERROR como evidencia (E08)."""
+    """Si el análisis falla, deja igualmente analisis.json con resultado ERROR como evidencia (E08).
+
+    Siempre es JSON, sin importar --format, porque es el reporte que lee el pipeline.
+    """
     if args.comando != "scan":
         return
-    raiz = Path(args.ruta).resolve()
-    reporte = {
-        "herramienta": "vulnminer",
-        "version": __version__,
-        "fecha": datetime.now().isoformat(timespec="seconds"),
-        **_cabecera(raiz, args.base, ERROR_EJECUCION, None),
-        "proyecto": raiz.name,
-        "ruta": str(raiz),
-        "error": detalle,
-    }
     try:
+        raiz = Path(args.ruta).resolve()
+        reporte = {
+            "herramienta": "vulnminer",
+            "version": __version__,
+            "fecha": datetime.now().isoformat(timespec="seconds"),
+            **_cabecera(raiz, args.base, ERROR_EJECUCION, None),
+            "proyecto": raiz.name,
+            "ruta": str(raiz),
+            "error": detalle,
+        }
         salida = _carpeta_salida(args.output)
-        salida.mkdir(parents=True, exist_ok=True)
         (salida / "analisis.json").write_text(json.dumps(reporte, indent=2, ensure_ascii=False), encoding="utf-8")
-    except OSError as e:
-        print(f"aviso: no se pudo escribir el reporte de error ({e})", file=sys.stderr)
+    except Exception as e:
+        # Escribir la evidencia no debe cambiar el resultado: el análisis ya terminó con código 2.
+        print(f"aviso: no se pudo escribir el reporte de error ({type(e).__name__}: {e})", file=sys.stderr)
 
 
 def comando_fragmento(args):

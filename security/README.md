@@ -75,11 +75,13 @@ python -m vulnminer scan ../services --base origin/dev --fail-on cualquiera --ou
 
 ## Reporte JSON
 
-`scan` escribe `analisis.json` en la carpeta de `--output`, también cuando el análisis falla. Su estructura está
+`scan` escribe `analisis.json` en la carpeta de `--output`, también cuando el análisis falla (en ese caso siempre en
+JSON, sin importar `--format`). Antes de escribir borra los reportes de una ejecución anterior. Su estructura está
 definida en [`esquema-reporte.json`](esquema-reporte.json) (JSON Schema 2020-12).
 
 - **Integración:** `commit`, `pull_request`, `rama_origen`, `rama_destino`. En GitHub Actions se toman del evento
-  del Pull Request (`GITHUB_EVENT_PATH`); fuera de Actions, de git (`pull_request` queda en `null`).
+  del Pull Request (`GITHUB_EVENT_PATH`); fuera de Actions, de git: `pull_request` queda en `null` y
+  `rama_destino` es la rama de `--base` (`null` si `--base` es un commit y no una rama).
 - **Decisión:** `resultado_general` (`APROBADO`, `RECHAZADO` o `ERROR`, igual que el código de salida 0, 1 o 2),
   `politica` y `total_hallazgos`. Con `ERROR`, el reporte trae además `error` con el motivo.
 - **Hallazgos:** `microservicio`, `archivo`, `linea`, `categoria` (la principal entre OWASP Top 10:2025 y
