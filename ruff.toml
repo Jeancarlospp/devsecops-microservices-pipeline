@@ -8,5 +8,9 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "SIM"]
 ignore = ["S603", "S607"]   # scripts que ejecutan herramientas conocidas con argumentos fijos
 
 [lint.per-file-ignores]
+# Textos largos que no conviene partir: catálogo OWASP (descripciones y recomendaciones)
+# y la plantilla HTML/CSS/JS del reporte. Solo se exime la longitud de línea.
+"security/vulnminer/catalogo.py" = ["E501"]
+"security/vulnminer/reportes.py" = ["E501"]
 "**/tests/**" = ["S101"]    # assert en pruebas
 "**/test_*.py" = ["S101"]
