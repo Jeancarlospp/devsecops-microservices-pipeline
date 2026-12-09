@@ -166,12 +166,27 @@ def analizar_unidades(modelo, unidades, estandares=("owasp2025", "api2023"), umb
 
 
 def analizar_proyecto(
-    raiz, modelo=None, estandares=("owasp2025", "api2023"), umbral=None, incluir_pruebas=False, progreso=None
+    raiz,
+    modelo=None,
+    estandares=("owasp2025", "api2023"),
+    umbral=None,
+    incluir_pruebas=False,
+    progreso=None,
+    solo_archivos=None,
 ):
+    """Analiza el proyecto completo o, si se pasa ``solo_archivos`` (rutas relativas a ``raiz``), solo esos.
+
+    El descubrimiento recorre siempre todo el proyecto para conservar el contexto de cada archivo:
+    a qué microservicio pertenece y con qué tecnologías está construido.
+    """
     t0 = time.time()
     raiz = Path(raiz).resolve()
     modelo = modelo or cargar_modelo()
     servicios, total = descubrir(raiz, incluir_pruebas)
+    if solo_archivos is not None:
+        for s in servicios:
+            s.archivos = [rel for rel in s.archivos if rel in solo_archivos]
+        total = sum(len(s.archivos) for s in servicios)
     unidades, origen, textos = [], [], {}
     for s in servicios:
         for rel in s.archivos:
@@ -267,6 +282,7 @@ def analizar_proyecto(
         "proyecto": raiz.name,
         "ruta": str(raiz),
         "estandares": list(estandares),
+        "alcance": "proyecto completo" if solo_archivos is None else "archivos modificados",
         "modelo": {
             "detector": NOMBRES_ALGORITMO.get(modelo.algoritmo_detector, modelo.algoritmo_detector),
             "categorias": NOMBRES_ALGORITMO.get(modelo.algoritmo_categorias, modelo.algoritmo_categorias),

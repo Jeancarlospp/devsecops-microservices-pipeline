@@ -38,7 +38,9 @@ def consola(resultado, rutas=(), max_hallazgos=None, detalle=True):
             "Lenguajes no soportados (no analizados): "
             + ", ".join(f"{k} {v} archivo(s)" for k, v in r["archivos_no_soportados"].items()),
         )
-    if not r["archivos_analizados"]:
+    if not r["archivos_analizados"] and resultado.get("alcance") == "archivos modificados":
+        out += ["NOTA: sin cambios analizables (ningún archivo modificado es de un tipo soportado).", ""]
+    elif not r["archivos_analizados"]:
         out += [
             "AVISO: no se encontraron archivos soportados (Python, Java, JavaScript/TypeScript, Dockerfile,",
             "docker-compose, YAML, properties, .env o manifiestos de dependencias). Revise la ruta indicada.",
