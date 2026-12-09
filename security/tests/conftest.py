@@ -33,24 +33,42 @@ def ejecutar_vulnminer(*argumentos: str, entorno: dict | None = None) -> subproc
     )
 
 
+def escanear_en(salida: Path, nombre_fixture: str, *extra: str, entorno: dict | None = None):
+    """Escanea un fixture dejando el reporte en ``salida`` y devuelve (proceso, reporte JSON o None)."""
+    proceso = ejecutar_vulnminer(
+        "scan",
+        str(FIXTURES / nombre_fixture),
+        "--format",
+        "json",
+        "--output",
+        str(salida),
+        "-q",
+        *extra,
+        entorno=entorno,
+    )
+    reporte = salida / "analisis.json"
+    return proceso, json.loads(reporte.read_text(encoding="utf-8")) if reporte.exists() else None
+
+
 @pytest.fixture
 def escanear(tmp_path):
-    """Escanea un fixture y devuelve (proceso, reporte JSON)."""
+    """Escanea en la carpeta temporal de la prueba (para pruebas que dependen de esa carpeta o del entorno)."""
 
     def _escanear(nombre_fixture: str, *extra: str, entorno: dict | None = None):
-        proceso = ejecutar_vulnminer(
-            "scan",
-            str(FIXTURES / nombre_fixture),
-            "--format",
-            "json",
-            "--output",
-            str(tmp_path),
-            "-q",
-            *extra,
-            entorno=entorno,
-        )
-        reporte = tmp_path / "analisis.json"
-        datos = json.loads(reporte.read_text(encoding="utf-8")) if reporte.exists() else None
-        return proceso, datos
+        return escanear_en(tmp_path, nombre_fixture, *extra, entorno=entorno)
 
     return _escanear
+
+
+@pytest.fixture(scope="session")
+def escaneo(tmp_path_factory):
+    """Como ``escanear``, pero reutiliza el resultado entre pruebas: solo para pruebas que únicamente leen."""
+    hechos = {}
+
+    def _escaneo(nombre_fixture: str, *extra: str):
+        clave = (nombre_fixture, *extra)
+        if clave not in hechos:
+            hechos[clave] = escanear_en(tmp_path_factory.mktemp("escaneo"), nombre_fixture, *extra)
+        return hechos[clave]
+
+    return _escaneo

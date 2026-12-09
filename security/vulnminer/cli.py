@@ -11,9 +11,7 @@ Códigos de salida de ``scan`` (Tabla 1 del enunciado): 0 sin hallazgos que incu
 """
 
 import argparse
-import json
 import sys
-from datetime import datetime
 from pathlib import Path
 
 from . import ErrorVulnminer, __version__
@@ -58,7 +56,7 @@ def _cabecera(raiz, base, codigo, total_hallazgos):
 def comando_scan(args):
     from .analizador import analizar_proyecto, cargar_modelo
     from .cambios import archivos_modificados
-    from .reportes import consola, escribir_html, escribir_json
+    from .reportes import consola, encabezado, escribir_html, escribir_json
 
     raiz = Path(args.ruta).resolve()
     if not raiz.is_dir():
@@ -79,8 +77,8 @@ def comando_scan(args):
         raiz, modelo, estandares, args.threshold, args.include_tests, progreso, solo_archivos=modificados
     )
     codigo = VULNERABILIDADES if resultado["hallazgos"] else EXITO
-    inicio = {clave: resultado[clave] for clave in ("herramienta", "version", "fecha")}
-    resultado = {**inicio, **_cabecera(raiz, args.base, codigo, len(resultado["hallazgos"])), **resultado}
+    # Mismo orden que el reporte de error: encabezado, integración y decisión, y después el análisis.
+    resultado = {**encabezado(raiz), **_cabecera(raiz, args.base, codigo, len(resultado["hallazgos"])), **resultado}
     salida = _carpeta_salida(args.output)
     rutas = []
     if "json" in formatos:
@@ -100,18 +98,11 @@ def _escribir_reporte_de_error(args, detalle):
     if args.comando != "scan":
         return
     try:
+        from .reportes import encabezado, volcar_json
+
         raiz = Path(args.ruta).resolve()
-        reporte = {
-            "herramienta": "vulnminer",
-            "version": __version__,
-            "fecha": datetime.now().isoformat(timespec="seconds"),
-            **_cabecera(raiz, args.base, ERROR_EJECUCION, None),
-            "proyecto": raiz.name,
-            "ruta": str(raiz),
-            "error": detalle,
-        }
-        salida = _carpeta_salida(args.output)
-        (salida / "analisis.json").write_text(json.dumps(reporte, indent=2, ensure_ascii=False), encoding="utf-8")
+        reporte = {**encabezado(raiz), **_cabecera(raiz, args.base, ERROR_EJECUCION, None), "error": detalle}
+        volcar_json(reporte, _carpeta_salida(args.output) / "analisis.json")
     except Exception as e:
         # Escribir la evidencia no debe cambiar el resultado: el análisis ya terminó con código 2.
         print(f"aviso: no se pudo escribir el reporte de error ({type(e).__name__}: {e})", file=sys.stderr)

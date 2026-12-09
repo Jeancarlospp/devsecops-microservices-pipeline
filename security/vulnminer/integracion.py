@@ -58,8 +58,7 @@ def datos_integracion(raiz: Path, base: str | None = None) -> dict:
             "rama_origen": cabeza.get("ref"),
             "rama_destino": destino.get("ref"),
         }
-    if not raiz.is_dir():
-        return {"commit": None, "pull_request": None, "rama_origen": None, "rama_destino": None}
+    # Si raiz no existe, git falla y todos los datos quedan en None.
     return {
         "commit": _git_o_nada(raiz, "rev-parse", "HEAD"),
         "pull_request": None,
