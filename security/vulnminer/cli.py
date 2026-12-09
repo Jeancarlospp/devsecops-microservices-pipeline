@@ -1,6 +1,7 @@
 """Interfaz de línea de comandos de vulnminer (RF07).
 
 vulnminer scan . --standards owasp2025,api2023 --format json,html --output ./reportes
+vulnminer scan ../services --base origin/dev   (solo los archivos modificados respecto a la rama base)
 vulnminer fragmento archivo.py            (analiza un fragmento suelto)
 vulnminer fragmento --codigo "os.system('ping ' + host)" --lenguaje python
 vulnminer info                            (modelo, métricas y categorías evaluadas)
@@ -30,6 +31,7 @@ def _lista(valor, validos, nombre):
 
 def comando_scan(args):
     from .analizador import analizar_proyecto, cargar_modelo
+    from .cambios import archivos_modificados
     from .reportes import consola, escribir_html, escribir_json
 
     raiz = Path(args.ruta).resolve()
@@ -41,11 +43,15 @@ def comando_scan(args):
         raise ErrorVulnminer("indique al menos un estándar y un formato")
     if args.threshold is not None and not 0 < args.threshold < 1:
         raise ErrorVulnminer("el umbral debe estar entre 0 y 1")
+    modificados = archivos_modificados(raiz, args.base) if args.base is not None else None
     if not args.quiet:
-        print(f"Analizando {raiz} ...", file=sys.stderr)
+        alcance = f"cambios respecto a {args.base}" if args.base is not None else "proyecto completo"
+        print(f"Analizando {raiz} ({alcance}) ...", file=sys.stderr)
     modelo = cargar_modelo(args.modelo)
     progreso = None if args.quiet else (lambda m: print("  " + m, file=sys.stderr))
-    resultado = analizar_proyecto(raiz, modelo, estandares, args.threshold, args.include_tests, progreso)
+    resultado = analizar_proyecto(
+        raiz, modelo, estandares, args.threshold, args.include_tests, progreso, solo_archivos=modificados
+    )
     salida = Path(args.output)
     if not salida.is_absolute():
         salida = Path.cwd() / salida
@@ -183,6 +189,11 @@ def main(argv=None):
     s.add_argument("--standards", "--estandares", default="owasp2025,api2023", help="owasp2025,api2023")
     s.add_argument("--format", "--formato", default="json,html", help="json,html")
     s.add_argument("--output", "--salida", default="./reportes", help="carpeta de los reportes")
+    s.add_argument(
+        "--base",
+        default=None,
+        help="rama o commit base: analiza solo los archivos modificados entre la base y HEAD (git diff base...HEAD)",
+    )
     s.add_argument(
         "--threshold", "--umbral", type=float, default=None, help="umbral de decisión (por defecto, el calibrado)"
     )

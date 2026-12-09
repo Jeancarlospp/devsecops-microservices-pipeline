@@ -13,7 +13,7 @@ Controles:
   2. Por cada microservicio cambiado: lint, formato y pruebas. Si cambió security/, las pruebas del motor.
   3. Código duplicado con jscpd (umbral en .jscpd.json).
   4. Skills sincronizadas entre .agents/skills y .claude/skills.
-  5. vulnminer sobre services/: 0 hallazgos (cuando existan security/vulnminer y services/).
+  5. vulnminer sobre los archivos de services/ que cambiaron (todo services/ con --todo): 0 hallazgos.
 """
 
 from __future__ import annotations
@@ -267,11 +267,12 @@ def control_pruebas_motor(archivos: list[str], todos: bool) -> Control:
     return control
 
 
-def control_vulnminer() -> Control:
-    """Analiza el proyecto de microservicios (services/) con el motor del repositorio.
+def control_vulnminer(base: str | None, todos: bool) -> Control:
+    """Analiza services/ con el motor del repositorio, como lo hará el pipeline.
 
-    El resultado se lee del reporte JSON para no depender de los códigos de salida,
-    que se incorporan en la tarea T1.2. La tarea T1.3 agrega aquí el modo diff (--base).
+    Con una base de comparación solo revisa los archivos modificados (modo diff). Revisa todo services/
+    con --todo, sin remoto o si hay cambios sin commit (el modo diff solo ve commits).
+    Decide por el código de salida (Tabla 1 del enunciado).
     """
     control = Control("vulnminer (0 hallazgos en services/)")
     if not CARPETA_VULNMINER.exists():
@@ -295,17 +296,24 @@ def control_vulnminer() -> Control:
         str(carpeta_reporte),
         "-q",
     ]
+    sin_commit = bool(git("status", "--porcelain", "--", "services").strip())
+    modo_diff = bool(base) and not todos and not sin_commit
+    if modo_diff:
+        comando += ["--base", base]
     codigo, salida = ejecutar(comando, cwd=RAIZ / "security")
     if codigo not in (0, 1) or not reporte.exists():
         control.estado, control.detalle = "FALLA", f"error de ejecución del motor (código {codigo})"
         control.salida = ultimas_lineas(salida)
         return control
-    total = json.loads(reporte.read_text(encoding="utf-8"))["resumen"]["hallazgos"]
-    if total:
+    resumen = json.loads(reporte.read_text(encoding="utf-8"))["resumen"]
+    if codigo == 1:
         control.estado = "FALLA"
-        control.detalle = f"{total} hallazgo(s); revisa reportes/check/analisis.json"
+        control.detalle = f"{resumen['hallazgos']} hallazgo(s); revisa reportes/check/analisis.json"
     else:
-        control.detalle = "sin hallazgos"
+        alcance = (
+            "modificados" if modo_diff else "de services/, hay cambios sin commit" if sin_commit else "de services/"
+        )
+        control.detalle = f"sin hallazgos ({resumen['archivos_analizados']} archivo(s) {alcance})"
     return control
 
 
@@ -358,7 +366,7 @@ def main() -> int:
         control_duplicados(),
         control_skills(),
         control_pruebas_motor(archivos, args.todo),
-        control_vulnminer(),
+        control_vulnminer(base, args.todo),
     ]
 
     imprimir(controles, base)

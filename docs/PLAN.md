@@ -26,7 +26,7 @@
 |---|---|---|---|---|
 | F0 | Bootstrap del repositorio y configuración de GitHub | Jeancarlo | — | ⬜ |
 | T1.1 | Motor vulnminer incorporado al repo | Jeancarlo | F0 | ✅ |
-| T1.2 | Códigos de salida 0 / 1 / 2 | Jeancarlo | T1.1 | ⬜ |
+| T1.2 | Códigos de salida 0 / 1 / 2 | Jeancarlo | T1.1 | ✅ |
 | T1.3 | Modo diff (`--base`) | Jeancarlo | T1.2 | ⬜ |
 | T1.4 | Reporte JSON completo | Jeancarlo | T1.3 | ⬜ |
 | T1.5 | Política de bloqueo e integridad del modelo | Jeancarlo | T1.4 | ⬜ |
