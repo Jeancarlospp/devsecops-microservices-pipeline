@@ -11,14 +11,20 @@ Códigos de salida de ``scan`` (Tabla 1 del enunciado): 0 sin hallazgos que incu
 """
 
 import argparse
+import json
 import sys
+from datetime import datetime
 from pathlib import Path
 
 from . import ErrorVulnminer, __version__
+from .integracion import datos_integracion
 
 EXITO = 0
 VULNERABILIDADES = 1
 ERROR_EJECUCION = 2
+RESULTADO_GENERAL = {EXITO: "APROBADO", VULNERABILIDADES: "RECHAZADO", ERROR_EJECUCION: "ERROR"}
+# Política acordada por el equipo: cualquier hallazgo bloquea el merge (T1.5 la hace configurable con --fail-on).
+POLITICA = "cualquiera"
 
 
 def _lista(valor, validos, nombre):
@@ -27,6 +33,21 @@ def _lista(valor, validos, nombre):
     if malos:
         raise ErrorVulnminer(f"{nombre} no válido(s): {', '.join(malos)}. Opciones: {', '.join(validos)}")
     return elementos
+
+
+def _carpeta_salida(output):
+    salida = Path(output)
+    return salida if salida.is_absolute() else Path.cwd() / salida
+
+
+def _cabecera(raiz, base, codigo, total_hallazgos):
+    """Datos de la integración y decisión del análisis: van al inicio del reporte JSON."""
+    return {
+        **datos_integracion(raiz, base),
+        "resultado_general": RESULTADO_GENERAL[codigo],
+        "politica": POLITICA,
+        "total_hallazgos": total_hallazgos,
+    }
 
 
 def comando_scan(args):
@@ -52,9 +73,10 @@ def comando_scan(args):
     resultado = analizar_proyecto(
         raiz, modelo, estandares, args.threshold, args.include_tests, progreso, solo_archivos=modificados
     )
-    salida = Path(args.output)
-    if not salida.is_absolute():
-        salida = Path.cwd() / salida
+    codigo = VULNERABILIDADES if resultado["hallazgos"] else EXITO
+    inicio = {clave: resultado[clave] for clave in ("herramienta", "version", "fecha")}
+    resultado = {**inicio, **_cabecera(raiz, args.base, codigo, len(resultado["hallazgos"])), **resultado}
+    salida = _carpeta_salida(args.output)
     salida.mkdir(parents=True, exist_ok=True)
     rutas = []
     if "json" in formatos:
@@ -63,8 +85,29 @@ def comando_scan(args):
         rutas.append(escribir_html(resultado, salida / "analisis.html"))
     rel = [p.relative_to(Path.cwd()) if p.is_relative_to(Path.cwd()) else p for p in rutas]
     print(consola(resultado, rel, max_hallazgos=args.max_console, detalle=not args.summary))
-    # Política por defecto: cualquier hallazgo bloquea el merge (T1.5 la hace configurable con --fail-on).
-    return VULNERABILIDADES if resultado["hallazgos"] else EXITO
+    return codigo
+
+
+def _escribir_reporte_de_error(args, detalle):
+    """Si el análisis falla, deja igualmente analisis.json con resultado ERROR como evidencia (E08)."""
+    if args.comando != "scan":
+        return
+    raiz = Path(args.ruta).resolve()
+    reporte = {
+        "herramienta": "vulnminer",
+        "version": __version__,
+        "fecha": datetime.now().isoformat(timespec="seconds"),
+        **_cabecera(raiz, args.base, ERROR_EJECUCION, None),
+        "proyecto": raiz.name,
+        "ruta": str(raiz),
+        "error": detalle,
+    }
+    try:
+        salida = _carpeta_salida(args.output)
+        salida.mkdir(parents=True, exist_ok=True)
+        (salida / "analisis.json").write_text(json.dumps(reporte, indent=2, ensure_ascii=False), encoding="utf-8")
+    except OSError as e:
+        print(f"aviso: no se pudo escribir el reporte de error ({e})", file=sys.stderr)
 
 
 def comando_fragmento(args):
@@ -227,6 +270,7 @@ def main(argv=None):
         # Cualquier otro fallo también bloquea el merge, pero sin mostrar el traceback crudo.
         detalle = f"error interno ({type(e).__name__}: {e})"
     print(f"error de ejecución: {detalle}. El análisis no se completó.", file=sys.stderr)
+    _escribir_reporte_de_error(args, detalle)
     return ERROR_EJECUCION
 
 

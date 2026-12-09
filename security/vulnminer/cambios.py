@@ -13,7 +13,7 @@ from . import ErrorVulnminer
 FILTRO_DIFF = "ACMR"
 
 
-def _git(directorio: Path, *argumentos: str) -> str:
+def ejecutar_git(directorio: Path, *argumentos: str) -> str:
     try:
         proceso = subprocess.run(
             ["git", *argumentos],
@@ -39,15 +39,15 @@ def archivos_modificados(raiz: Path, base: str) -> set[str]:
     if not base or base.startswith("-"):
         raise ErrorVulnminer(f"referencia base no válida: {base!r}")
     try:
-        repositorio = Path(_git(raiz, "rev-parse", "--show-toplevel").strip()).resolve()
+        repositorio = Path(ejecutar_git(raiz, "rev-parse", "--show-toplevel").strip()).resolve()
     except ErrorVulnminer as e:
         raise ErrorVulnminer(f"{raiz} no está dentro de un repositorio git") from e
     try:
-        _git(repositorio, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}")
+        ejecutar_git(repositorio, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}")
     except ErrorVulnminer as e:
         raise ErrorVulnminer(f"la referencia base {base!r} no existe en el repositorio") from e
 
-    salida = _git(repositorio, "diff", "--name-only", "-z", f"--diff-filter={FILTRO_DIFF}", f"{base}...HEAD")
+    salida = ejecutar_git(repositorio, "diff", "--name-only", "-z", f"--diff-filter={FILTRO_DIFF}", f"{base}...HEAD")
     relativos = set()
     for nombre in filter(None, salida.split("\0")):
         ruta = (repositorio / nombre).resolve()
