@@ -4,6 +4,9 @@ vulnminer scan . --standards owasp2025,api2023 --format json,html --output ./rep
 vulnminer fragmento archivo.py            (analiza un fragmento suelto)
 vulnminer fragmento --codigo "os.system('ping ' + host)" --lenguaje python
 vulnminer info                            (modelo, métricas y categorías evaluadas)
+
+Códigos de salida de ``scan`` (Tabla 1 del enunciado): 0 sin hallazgos que incumplan la política,
+1 hallazgos que incumplen la política (el merge se bloquea), 2 error de ejecución (bloqueo preventivo).
 """
 
 import argparse
@@ -11,6 +14,10 @@ import sys
 from pathlib import Path
 
 from . import __version__
+
+EXITO = 0
+VULNERABILIDADES = 1
+ERROR_EJECUCION = 2
 
 
 def _lista(valor, validos, nombre):
@@ -28,19 +35,19 @@ def comando_scan(args):
     raiz = Path(args.ruta).resolve()
     if not raiz.is_dir():
         print(f"error: {raiz} no es un directorio", file=sys.stderr)
-        return 2
+        return ERROR_EJECUCION
     try:
         estandares = _lista(args.standards, ["owasp2025", "api2023"], "estándar")
         formatos = _lista(args.format, ["json", "html"], "formato")
     except argparse.ArgumentTypeError as e:
         print(f"error: {e}", file=sys.stderr)
-        return 2
+        return ERROR_EJECUCION
     if not estandares or not formatos:
         print("error: indique al menos un estándar y un formato", file=sys.stderr)
-        return 2
+        return ERROR_EJECUCION
     if args.threshold is not None and not 0 < args.threshold < 1:
         print("error: el umbral debe estar entre 0 y 1", file=sys.stderr)
-        return 2
+        return ERROR_EJECUCION
     if not args.quiet:
         print(f"Analizando {raiz} ...", file=sys.stderr)
     modelo = cargar_modelo(args.modelo)
@@ -57,7 +64,8 @@ def comando_scan(args):
         rutas.append(escribir_html(resultado, salida / "analisis.html"))
     rel = [p.relative_to(Path.cwd()) if p.is_relative_to(Path.cwd()) else p for p in rutas]
     print(consola(resultado, rel, max_hallazgos=args.max_console, detalle=not args.summary))
-    return 0
+    # Política por defecto: cualquier hallazgo bloquea el merge (T1.5 la hace configurable con --fail-on).
+    return VULNERABILIDADES if resultado["hallazgos"] else EXITO
 
 
 def comando_fragmento(args):
@@ -209,7 +217,7 @@ def main(argv=None):
         return args.func(args)
     except FileNotFoundError as e:
         print(f"error: {e}", file=sys.stderr)
-        return 2
+        return ERROR_EJECUCION
 
 
 if __name__ == "__main__":
