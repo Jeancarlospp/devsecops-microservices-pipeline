@@ -10,6 +10,9 @@ import pytest
 CARPETA_SECURITY = Path(__file__).resolve().parent.parent
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
+# Permite importar el paquete en las pruebas que llaman a la CLI dentro del mismo proceso.
+sys.path.insert(0, str(CARPETA_SECURITY))
+
 
 def ejecutar_vulnminer(*argumentos: str) -> subprocess.CompletedProcess:
     """Ejecuta ``python -m vulnminer`` como lo hará el pipeline."""
