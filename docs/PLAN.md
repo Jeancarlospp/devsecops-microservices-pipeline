@@ -1,0 +1,436 @@
+# Plan de trabajo — Proyecto Integrador Parcial II
+
+> Plan maestro del equipo. Cada tarea indica **responsable, rama, dependencias, requisitos del
+> enunciado que cubre, commits previstos, criterios de aceptación y pruebas**.
+> Antes de empezar cualquier tarea lee [`AGENTS.md`](../AGENTS.md) y las secciones de
+> [`ENUNCIADO.md`](ENUNCIADO.md) indicadas en «Cubre».
+>
+> **Regla dura:** una tarea solo se marca ✅ cuando su PR está mergeado en `dev`, con
+> `python scripts/check.py` en 0 y el CI en verde. No se empieza una tarea cuyas dependencias no estén ✅.
+
+**Equipo**
+
+| Integrante | GitHub | Revisa los PRs de |
+|---|---|---|
+| Jeancarlo Santi | `@Jeancarlospp` | todos los integrantes |
+| Josue Solano | `@josu4ss` | Jeancarlo |
+| Alexander Toapanta | `@AlexanderToapanta` | — |
+
+**Entrega:** 15/12/2026 en horario de clase.
+
+---
+
+## Resumen y estado
+
+| ID | Tarea | Responsable | Depende de | Estado |
+|---|---|---|---|---|
+| F0 | Bootstrap del repositorio y configuración de GitHub | Jeancarlo | — | ⬜ |
+| T1.1 | Motor vulnminer incorporado al repo | Jeancarlo | F0 | ⬜ |
+| T1.2 | Códigos de salida 0 / 1 / 2 | Jeancarlo | T1.1 | ⬜ |
+| T1.3 | Modo diff (`--base`) | Jeancarlo | T1.2 | ⬜ |
+| T1.4 | Reporte JSON completo | Jeancarlo | T1.3 | ⬜ |
+| T1.5 | Política de bloqueo e integridad del modelo | Jeancarlo | T1.4 | ⬜ |
+| T2.0 | Estructura de servicios, contrato de API y docker-compose | Alexander | F0 | ⬜ |
+| T2.1 | Microservicio `auth` (NestJS) | Jeancarlo | T2.0 | ⬜ |
+| T2.2 | Microservicio `productos` (FastAPI) | Alexander | T2.0 | ⬜ |
+| T2.3 | Microservicio `pedidos` (Express) | Josue | T2.0 | ⬜ |
+| T2.4 | Pruebas funcionales y de integración entre servicios (e2e) | Alexander | T2.1, T2.2, T2.3 | ⬜ |
+| T3.1 | Workflow: validación de ramas | Josue | F0 | ⬜ |
+| T3.2 | Workflow: build y pruebas por etapa | Josue | T3.1, T2.0 | ⬜ |
+| T3.3 | Workflow: análisis con vulnminer y reportes | Jeancarlo | T1.5, T3.1 | ⬜ |
+| T3.4 | Notificaciones por Telegram | Jeancarlo | T3.3 | ⬜ |
+| T3.5 | Validación final hacia `main` y versión estable | Jeancarlo | T3.2, T3.3 | ⬜ |
+| T3.6 | Rulesets, checks obligatorios y CODEOWNERS activos | Josue | T3.2, T3.3, T3.5 | ⬜ |
+| F4 | Escenarios E01–E12 con evidencias | Todos | F1, F2, F3 | ⬜ |
+| F5 | README final, arquitectura, versión v1.0.0 y defensa | Todos | F4 | ⬜ |
+
+### Cronograma
+
+| Fecha | Objetivo del día |
+|---|---|
+| Mar 09/12 | F0 completo. Todos con `verificar_entorno.py` en 0. |
+| Mié 10/12 | T1.1–T1.3 · T2.0 · T3.1 |
+| Jue 11/12 | T1.4–T1.5 · T2.1, T2.2, T2.3 en paralelo · T3.2 |
+| Vie 12/12 | T2.4 · T3.3 · T3.4 · T3.5 |
+| Sáb 13/12 | T3.6 · F4 (escenarios y evidencias) |
+| Dom 14/12 | F5 · ensayo de la defensa (cada integrante ejecuta todos los escenarios) |
+| Lun 15/12 | Entrega |
+
+---
+
+## Convenciones que aplican a todas las tareas
+
+- **Rama:** `feature/<id>-<nombre>` creada desde `dev` actualizado (skill `iniciar-tarea`).
+- **Commits:** `tipo(scope): descripción` en español (ver `CONTRIBUTING.md`). Los commits listados abajo
+  son la guía; se pueden dividir más, nunca juntar cambios no relacionados.
+- **PR:** hacia `dev`, título `[T<id>] ...`, plantilla completa, revisor según la tabla de equipo.
+- **Pruebas:** cada funcionalidad con sus pruebas en el mismo commit. Estructura obligatoria por
+  servicio (permite al pipeline ejecutar cada tipo por separado, Tabla 2 del enunciado):
+
+  | Tipo | Node (`auth`, `pedidos`) | Python (`productos`) | Etapas que lo ejecutan |
+  |---|---|---|---|
+  | Unitarias | `test/unit/*.spec.(ts\|js)` → `npm run test:unit` | `tests/unit/` → `pytest tests/unit` | dev, test, main |
+  | Integración | `test/integration/` → `npm run test:integration` | `tests/integration/` | dev, test, main |
+  | API (endpoints) | `test/api/` → `npm run test:api` | `tests/api/` | test, main |
+  | Autenticación y autorización | `test/auth/` → `npm run test:auth` | `tests/auth/` | test, main |
+  | Funcionales e integración entre servicios | `tests/e2e/` en la raíz (con docker compose) | — | test, main |
+
+  `npm test` / `pytest` sin argumentos ejecutan todo. Cada servicio Node define además
+  `npm run lint` y `npm run format:check`; `productos` usa `ruff check` y `ruff format --check`.
+- **Entornos de Python:** cada carpeta Python tiene su `.venv` con Python 3.12, que `scripts/check.py` usa automáticamente:
+
+  ```bash
+  uv venv --python 3.12 security/.venv
+  uv pip install --python security/.venv -r security/requirements.txt
+  uv venv --python 3.12 services/productos/.venv
+  uv pip install --python services/productos/.venv -e "services/productos[dev]"
+  ```
+
+---
+
+## F0 · Bootstrap del repositorio — Jeancarlo
+
+**Cubre:** 4.1 (req. 2), 4.2 (ramas), 4.5.2 (secretos), entregable 6.
+**Excepción documentada:** estos commits van **directo a `main`** porque las ramas protegidas aún no existen.
+Como el hook `no-commit-to-branch` ya está activo, se usa `SKIP=no-commit-to-branch git commit ...` solo en F0.
+
+**Commits (en `main`)**
+
+1. `docs: agrega el enunciado completo del proyecto y el README inicial`
+2. `chore(repo): agrega estándares del repositorio (gitignore, gitattributes, editorconfig, pre-commit, jscpd, ruff, graphifyignore)`
+3. `docs(repo): agrega reglas para IAs, guía de contribución, entorno y plan de trabajo`
+4. `chore(ia): agrega skills compartidas y hooks de graphify para Claude Code y Codex`
+5. `chore(repo): agrega scripts de verificación de entorno y puerta de calidad`
+6. `chore(repo): agrega plantilla de PR y CODEOWNERS`
+
+**Configuración en GitHub (manual, en este orden)**
+
+- [ ] `git push origin main` con los commits anteriores.
+- [ ] Crear `dev` y `test` desde `main`: `git switch -c dev && git push -u origin dev`, luego lo mismo para `test`.
+- [ ] *Settings → General*: rama por defecto **`dev`**; en *Pull Requests* dejar solo **Allow merge commits**;
+      activar **Automatically delete head branches**.
+- [ ] *Settings → Actions → General*: **Require approval for all external contributors**;
+      *Workflow permissions* = **Read repository contents**; desmarcar **Allow GitHub Actions to create and approve pull requests**.
+- [ ] *Settings → Rules → Rulesets → New branch ruleset* `proteccion-ramas-principales`:
+      Enforcement **Active**, bypass list **vacía**, objetivo `dev`, `test`, `main`; activar
+      **Restrict deletions**, **Block force pushes**, **Require a pull request before merging** (0 aprobaciones por ahora).
+      Los *status checks* obligatorios se agregan en T3.6.
+- [ ] Bot de Telegram: crearlo con @BotFather, crear un grupo con los 3 integrantes y el bot, obtener el `chat_id`
+      con `https://api.telegram.org/bot<TOKEN>/getUpdates`, y en @BotFather aplicar `/setjoingroups` → Disable y `/setprivacy` → Enable.
+- [ ] *Settings → Secrets and variables → Actions*: `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`.
+
+**Criterios de aceptación**
+
+- `python scripts/verificar_entorno.py` en 0 en las máquinas de los 3 integrantes.
+- `python scripts/check.py` en 0 (controles de servicios y vulnminer omitidos).
+- Un `git push origin <feature>:dev` es rechazado por GitHub. Es la primera prueba de E11.
+
+---
+
+## F1 · Motor de análisis (vulnminer) — Jeancarlo
+
+Origen: repositorio del Laboratorio 1 (`Jeancarlospp/Clasificador_vulnerabilidades`, commit `90597b2`).
+Al repo solo se copia el **paquete de ejecución**: código y modelo entrenado. Los datos, notebooks y entrenamiento
+se quedan en el repo del laboratorio.
+
+### T1.1 · Motor vulnminer incorporado al repo
+
+- **Rama:** `feature/t11-vulnminer-base`
+- **Cubre:** 4.3 req. 3, 5 y 6 · 4.1 req. 3 · entregable 2.
+- **Commits**
+  1. `chore(vulnminer): incorpora el paquete de ejecución del modelo desde el Laboratorio 1`:
+     copia `vulnminer/` (sin `__pycache__`) a `security/vulnminer/`, incluido `modelos/vulnminer.joblib` y `datos/`.
+  2. `feat(vulnminer): permite ejecutar el motor con python -m vulnminer`: agrega `__main__.py`.
+  3. `chore(vulnminer): fija dependencias y registra la huella SHA256 del modelo`:
+     `security/requirements.txt` con versiones exactas (scikit-learn 1.9.1, numpy 2.5.5, scipy 1.18.1, pandas 3.1.1,
+     joblib 1.6.0, pyyaml 6.0.3) y `security/vulnminer/modelos/vulnminer.joblib.sha256`.
+  4. `test(vulnminer): agrega pruebas de humo del CLI con fragmentos limpio y vulnerable`:
+     `security/tests/` y `security/tests/fixtures/`.
+  5. `docs(vulnminer): documenta procedencia, uso e interfaz del motor`: `security/README.md`.
+- **Criterios de aceptación**
+  - `PYTHONPATH=security python -m vulnminer info` muestra el modelo y sus métricas.
+  - `scan` sobre el fixture vulnerable reporta al menos un hallazgo con categoría OWASP; sobre el limpio, 0.
+  - El modelo carga con las versiones fijadas (sin advertencias de versión de scikit-learn).
+- **Pruebas:** `pytest security/tests`.
+
+### T1.2 · Códigos de salida 0 / 1 / 2
+
+- **Rama:** `feature/t12-codigos-salida`
+- **Cubre:** 4.3 req. 8 y 9 · Tabla 1 · E08.
+- **Commits**
+  1. `feat(vulnminer): devuelve código 1 cuando hay hallazgos que incumplen la política`
+  2. `feat(vulnminer): convierte cualquier error de ejecución en código 2 con mensaje claro`
+     (modelo ausente o corrupto, ruta inválida, excepción interna).
+  3. `test(vulnminer): cubre los tres códigos de salida`
+- **Criterios:** limpio → 0; vulnerable → 1; modelo ausente, ruta inexistente o excepción forzada → 2, sin traceback crudo.
+
+### T1.3 · Modo diff (`--base <ref>`)
+
+- **Rama:** `feature/t13-modo-diff`
+- **Cubre:** 4.3 req. 1, 2 y 4 · 4.4 actividad 6.
+- **Commits**
+  1. `feat(vulnminer): identifica archivos modificados con git diff contra una rama base`
+     (`git diff --name-only --diff-filter=ACMR <base>...HEAD`, solo extensiones soportadas).
+  2. `feat(vulnminer): analiza los archivos modificados completos con el contexto del proyecto`
+     (el microservicio se deduce de la ruta `services/<nombre>/`).
+  3. `test(vulnminer): prueba el modo diff con un repositorio git temporal`
+- **Criterios:** con `--base` solo aparecen hallazgos de archivos cambiados; sin archivos soportados → 0 con nota
+  «sin cambios analizables»; ref inválida → 2.
+
+### T1.4 · Reporte JSON completo
+
+- **Rama:** `feature/t14-reporte-json`
+- **Cubre:** 4.3 req. 7 y 10 · entregable 7.
+- **Commits**
+  1. `feat(vulnminer): agrega commit, PR, ramas y resultado general al reporte JSON`
+     (commit de `GITHUB_SHA` o de `git rev-parse HEAD`; PR y ramas desde variables de entorno del pipeline).
+  2. `feat(vulnminer): agrega resumen por microservicio, categoría y severidad`
+  3. `docs(vulnminer): publica el esquema del reporte en security/esquema-reporte.json`
+  4. `test(vulnminer): valida el reporte contra el esquema`
+- **Campos mínimos de cada hallazgo:** `microservicio`, `archivo`, `linea`, `categoria` (OWASP 2025 / API 2023),
+  `severidad`, `descripcion`, `confianza`, `recomendacion`.
+- **Campos globales:** `commit`, `pull_request`, `rama_origen`, `rama_destino`, `resultado_general`
+  (`APROBADO` | `RECHAZADO` | `ERROR`), `politica`, `total_hallazgos`, `resumen`.
+
+### T1.5 · Política de bloqueo e integridad del modelo
+
+- **Rama:** `feature/t15-politica-integridad`
+- **Cubre:** 4.3 req. 8 y 9 · 4.2 política 9 · E08.
+- **Commits**
+  1. `feat(vulnminer): agrega --fail-on con política por defecto cualquiera`
+     (`cualquiera` | `baja` | `media` | `alta` | `critica`).
+  2. `security(vulnminer): verifica la huella SHA256 del modelo antes de cargarlo`: si no coincide → código 2,
+     «modelo alterado».
+  3. `test(vulnminer): cubre política de bloqueo y modelo alterado`
+- **Interfaz final que usarán `scripts/check.py` y el pipeline:**
+  `python -m vulnminer scan . --base <ref> --fail-on cualquiera --output reportes -q`
+
+---
+
+## F2 · Microservicios
+
+Persistencia: **SQLite por servicio** (archivo en volumen en docker, base en memoria en las pruebas).
+Comunicación: HTTP/JSON con JWT. El secreto compartido `JWT_SECRET` viene del entorno.
+
+### T2.0 · Estructura de servicios, contrato de API y docker-compose — Alexander
+
+- **Rama:** `feature/t20-estructura-servicios`
+- **Cubre:** 4.1 req. 1 y 6 · 5.4 (comunicación entre microservicios).
+- **Commits**
+  1. `docs(repo): define el contrato de API y del JWT entre microservicios`: `docs/API.md` con endpoints,
+     cuerpos, códigos de respuesta y claims del JWT (`sub`, `email`, `rol` ∈ {`admin`, `cliente`}, `exp`).
+  2. `chore(repo): crea la estructura services/auth, services/productos y services/pedidos`:
+     README de cada servicio y puertos (auth 3001, productos 8000, pedidos 3002).
+  3. `chore(repo): agrega docker-compose y .env.example con las variables de los tres servicios`
+- **Contrato mínimo (detallado en `docs/API.md`)**
+  - `auth`: `POST /auth/registro`, `POST /auth/login` → `{ access_token }`, `GET /auth/perfil`, `GET /health`.
+    El admin inicial se crea desde `ADMIN_EMAIL` y `ADMIN_PASSWORD`.
+  - `productos`: `GET /productos`, `GET /productos/{id}`, `POST/PUT/DELETE /productos` (solo admin),
+    `POST /productos/{id}/reservar` (cliente autenticado, valida stock), `GET /health`.
+  - `pedidos`: `POST /pedidos` (cliente; consulta y reserva en `productos` con el token del usuario),
+    `GET /pedidos` (solo los propios; admin ve todos), `GET /pedidos/{id}` (dueño o admin → evita BOLA), `GET /health`.
+- **Criterios:** contrato revisado y aprobado por Jeancarlo antes de que empiecen T2.1–T2.3; `docker compose config` válido.
+
+### T2.1 · Microservicio `auth` (NestJS / TypeScript) — Jeancarlo
+
+- **Rama:** `feature/t21-auth`
+- **Cubre:** 4.1 req. 1 · Tabla 2 (unitarias, API, autenticación y autorización).
+- **Commits**
+  1. `chore(auth): inicializa el proyecto NestJS con lint, formato y jest`
+     (scripts `lint`, `format:check`, `test`, `test:unit`, `test:integration`, `test:api`, `test:auth`).
+  2. `feat(auth): agrega registro de usuarios con contraseña cifrada con bcrypt`
+  3. `feat(auth): agrega login que emite JWT firmado con secreto de entorno`
+  4. `feat(auth): agrega guardas de JWT y de roles y el endpoint de perfil`
+  5. `security(auth): agrega helmet, ValidationPipe con whitelist y límite de peticiones`
+  6. `feat(auth): crea el admin inicial desde variables de entorno`
+  7. `chore(auth): agrega Dockerfile y healthcheck`
+- **Pruebas:** unitarias del servicio de usuarios y del JWT; API (registro, login y perfil con supertest);
+  auth (sin token → 401, token inválido o expirado → 401, rol insuficiente → 403).
+- **Criterios:** vulnminer con 0 hallazgos sobre `services/auth`; ninguna contraseña ni secreto en logs ni respuestas.
+
+### T2.2 · Microservicio `productos` (FastAPI / Python) — Alexander
+
+- **Rama:** `feature/t22-productos`
+- **Cubre:** 4.1 req. 1 · Tabla 2.
+- **Commits**
+  1. `chore(productos): inicializa el proyecto FastAPI con ruff y pytest` (`pyproject.toml`).
+  2. `feat(productos): agrega el modelo y repositorio de productos con SQLAlchemy`
+  3. `feat(productos): agrega endpoints de consulta de productos`
+  4. `feat(productos): agrega validación de JWT y autorización por rol en escritura`
+  5. `feat(productos): agrega CRUD de administración y reserva de stock`
+  6. `chore(productos): agrega Dockerfile y healthcheck`
+- **Pruebas:** unitarias (repositorio y reglas de stock); API (CRUD y reserva); auth (401 sin token, 403 para un
+  cliente que intenta crear o borrar).
+- **Criterios:** validación con Pydantic en todas las entradas; vulnminer con 0 hallazgos.
+
+### T2.3 · Microservicio `pedidos` (Express / JavaScript) — Josue
+
+- **Rama:** `feature/t23-pedidos`
+- **Cubre:** 4.1 req. 1 y 6 · Tabla 2 · 5.4 (comunicación entre microservicios).
+- **Commits**
+  1. `chore(pedidos): inicializa el proyecto Express con eslint, prettier y jest`
+  2. `feat(pedidos): agrega middleware de JWT y de roles`
+  3. `feat(pedidos): agrega el cliente HTTP hacia productos con el token del usuario`
+  4. `feat(pedidos): agrega creación de pedidos con reserva de stock`
+  5. `feat(pedidos): agrega consulta de pedidos restringida al dueño o admin`
+  6. `security(pedidos): agrega helmet, validación de entradas y manejo de errores sin trazas`
+  7. `chore(pedidos): agrega Dockerfile y healthcheck`
+- **Pruebas:** unitarias (cálculo del pedido); integración (cliente de `productos` simulado con nock: éxito,
+  sin stock, servicio caído); API; auth (401, 403 y **BOLA**: un cliente no puede ver el pedido de otro → 403 o 404).
+- **Criterios:** vulnminer con 0 hallazgos.
+
+### T2.4 · Pruebas funcionales y de integración entre servicios — Alexander
+
+- **Rama:** `feature/t24-e2e`
+- **Cubre:** 5.4 y 5.5 (funcionales e integración entre microservicios) · Tabla 2.
+- **Commits**
+  1. `test(repo): agrega el entorno e2e con docker compose y espera de salud de los servicios`
+  2. `test(repo): agrega el flujo funcional registro, login, compra y consulta de pedidos`
+  3. `test(repo): agrega pruebas de autorización entre servicios (token ajeno, rol incorrecto)`
+- **Ubicación:** `tests/e2e/` (pytest + httpx) y `scripts/e2e.py` (levanta compose, ejecuta y baja).
+- **Criterios:** `python scripts/e2e.py` en 0 en Linux y Windows.
+
+---
+
+## F3 · Pipeline DevSecOps (GitHub Actions)
+
+Archivo principal: `.github/workflows/pipeline.yml`, disparado con `pull_request` (tipos `opened`, `synchronize`,
+`reopened`, `edited`) hacia `dev`, `test` y `main`. `synchronize` cumple la política 8 (re-ejecución con nuevos commits).
+
+### T3.1 · Validación de ramas — Josue
+
+- **Rama:** `feature/t31-validar-ramas`
+- **Cubre:** 4.2 políticas 4 y 5 · 4.4 actividades 1 y 2 · E03, E04, E05.
+- **Commits**
+  1. `feat(ci): agrega script que valida la combinación de ramas origen y destino`: `scripts/validar_ramas.py`.
+     Permitido: `feature/*→dev`, `dev→test`, `test→main`. Todo lo demás falla con un mensaje claro.
+  2. `test(ci): cubre todas las combinaciones permitidas y bloqueadas`: `tests/scripts/test_validar_ramas.py`.
+  3. `ci(ci): agrega el workflow pipeline con el job validar-ramas`
+- **Criterios:** un PR `feature→test` falla en `validar-ramas` y los demás jobs no se ejecutan.
+
+### T3.2 · Build y pruebas por etapa — Josue
+
+- **Rama:** `feature/t32-build-pruebas`
+- **Cubre:** Tabla 2 · 4.4 actividades 3, 4, 5, 9 y 13 · 5.4 · 5.5 · E09.
+- **Commits**
+  1. `ci(ci): agrega build de los tres servicios con matriz Node y Python y caché de dependencias`
+  2. `ci(ci): ejecuta unitarias e integración en PR hacia dev`
+  3. `ci(ci): agrega funcionales, API, autenticación y e2e en PR hacia test y main`
+  4. `ci(ci): ejecuta las pruebas de security/ y scripts/`
+- **Criterios:** una prueba rota en un PR hace fallar el job y bloquea el merge (E09); los jobs de prueba no
+  tienen acceso a secretos.
+
+### T3.3 · Análisis con vulnminer y reportes — Jeancarlo
+
+- **Rama:** `feature/t33-analisis-vulnminer`
+- **Cubre:** 4.3 req. 1–10 · 4.4 actividades 6, 7, 8, 10 y 13 · E02, E08, E10.
+- **Commits**
+  1. `ci(vulnminer): agrega el job de análisis con permisos de solo lectura`
+     (`fetch-depth: 0`; Python 3.12 con caché; `--base origin/<rama destino>`).
+  2. `security(ci): ejecuta el motor de la rama base y usa el del PR solo si el PR modifica security/`
+     (los cambios a `security/` exigen revisión de CODEOWNERS; así E08 se demuestra con un PR que altera el modelo).
+  3. `ci(vulnminer): publica el reporte JSON como artefacto con retención de 30 días`
+  4. `ci(vulnminer): expone el código de salida y el resumen en el Job Summary`
+- **Criterios:** hallazgos → job en rojo y reporte descargable; modelo alterado → código 2 y bloqueo; sin hallazgos → verde.
+
+### T3.4 · Notificaciones por Telegram — Jeancarlo
+
+- **Rama:** `feature/t34-telegram`
+- **Cubre:** 4.5 completo (campos, 4.5.1 y 4.5.2) · 4.4 actividad 11 · E02, E12.
+- **Commits**
+  1. `feat(telegram): agrega el generador del mensaje con los diez campos obligatorios`:
+     `scripts/notificar_telegram.py` lee el reporte y el contexto del PR; sin fragmentos de código.
+  2. `feat(telegram): envía el mensaje por HTTPS con tiempo límite y registra errores sin exponer el token`
+     (siempre termina en 0, de modo que el fallo de Telegram no cambia el resultado).
+  3. `test(telegram): cubre el formato del mensaje y los errores de envío`
+  4. `ci(telegram): agrega el job notificar separado, con secretos y sin ejecutar código del PR`
+     (`if: always()` cuando el análisis falla; descarga el artefacto; `continue-on-error: true`).
+- **Criterios:** el mensaje se parece a la Figura 9 del enunciado; con `TELEGRAM_CHAT_ID` inválido el job registra el
+  error y el merge sigue bloqueado (E12).
+
+### T3.5 · Validación final hacia `main` y versión estable — Jeancarlo
+
+- **Rama:** `feature/t35-validacion-final`
+- **Cubre:** 5.6 · Tabla 2 (validación final de seguridad) · Figura 7 (procedencia y artefactos).
+- **Commits**
+  1. `ci(ci): agrega el job control-seguridad que agrega el resultado de todos los controles`
+     (único check obligatorio; falla si algún job falló o fue omitido indebidamente).
+  2. `security(ci): agrega la validación final hacia main`: origen exclusivamente `test`, análisis completo del
+     repositorio (sin diff), verificación de la huella del modelo y del resultado de las pruebas.
+  3. `ci(ci): registra la versión estable con tag y release al integrar en main`: `.github/workflows/release.yml`.
+- **Criterios:** un PR `test→main` en verde habilita el merge y, al integrarse, crea la release.
+
+### T3.6 · Rulesets, checks obligatorios y CODEOWNERS — Josue
+
+- **Rama:** `feature/t36-politicas-ramas`
+- **Cubre:** 4.2 políticas 1–9 · entregable 4 · E11.
+- **Configuración en GitHub** (Josue la aplica y Jeancarlo verifica)
+  - Ruleset: *Require status checks* → `validar-ramas` y `control-seguridad`; *Require a pull request* con
+    **1 aprobación**, **Require review from Code Owners** y **Dismiss stale approvals**; bypass list vacía.
+- **Commits**
+  1. `docs(repo): documenta la política de ramas y protección en docs/RAMAS.md`
+  2. `docs(repo): exporta la configuración del ruleset a docs/rulesets/`
+     (`gh api repos/{owner}/{repo}/rulesets/<id>` → JSON).
+- **Criterios:** push directo a `dev`, `test` o `main` es rechazado; no se puede mergear sin checks en verde ni sin
+  aprobación de un code owner.
+
+---
+
+## F4 · Escenarios E01–E12 y evidencias
+
+Cada escenario se ejecuta de verdad (PR o acción real) y se documenta en `docs/evidencias/EXX.md` con: enlace
+al PR o al run, captura del resultado, artefacto o reporte, y captura de Telegram si aplica.
+
+| ID | Escenario | Cómo se provoca | Resultado esperado | Responsable |
+|---|---|---|---|---|
+| E01 | feature → dev sin hallazgos | PR de una mejora limpia | checks verdes, merge habilitado | Alexander |
+| E02 | feature → dev con vulnerabilidad | PR `feature/e02-demo-sqli` con SQL concatenado en `productos` | merge bloqueado y Telegram | Jeancarlo |
+| E03 | feature → test | PR de una feature con base `test` | `validar-ramas` falla | Josue |
+| E04 | feature → main | PR de una feature con base `main` | `validar-ramas` falla | Josue |
+| E05 | dev → main | PR `dev` con base `main` | `validar-ramas` falla | Josue |
+| E06 | dev → test con controles OK | PR de promoción | promoción habilitada | Alexander |
+| E07 | test → main con controles OK | PR de promoción | integración final y release | Alexander |
+| E08 | fallo del modelo | PR que altera `vulnminer.joblib` | código 2, bloqueo preventivo | Jeancarlo |
+| E09 | fallo de pruebas | PR con una prueba que falla | integración bloqueada | Alexander |
+| E10 | corrección y nuevo commit | commit que corrige E02 en el mismo PR | pipeline re-ejecutado y verde | Jeancarlo |
+| E11 | push directo a rama protegida | `git push origin <feature>:dev` | rechazado por GitHub | Josue |
+| E12 | fallo de Telegram | `TELEGRAM_CHAT_ID` inválido temporalmente y luego restaurado | error registrado, bloqueo intacto | Jeancarlo |
+
+Los PRs de demostración de E02, E03, E04, E05, E08 y E09 **se cierran sin mergear** después de capturar la evidencia.
+
+---
+
+## F5 · Cierre
+
+| Entregable | Archivo | Responsable |
+|---|---|---|
+| README final (instalación, configuración y ejecución) | `README.md` | Josue |
+| Diagrama de arquitectura (Mermaid) | `docs/ARQUITECTURA.md` | Alexander |
+| Índice de evidencias | `docs/evidencias/README.md` | Alexander |
+| Promoción final dev → test → main y release `v1.0.0` | — | Jeancarlo |
+| Guía de defensa (cada integrante domina todo el flujo) | `docs/DEFENSA.md` | Jeancarlo |
+
+Commits: `docs(repo): ...` en ramas `feature/f5-<entregable>`.
+
+---
+
+## Cobertura del enunciado
+
+| Requisito (ver anexo de ENUNCIADO.md) | Tareas |
+|---|---|
+| Ramas protegidas, solo PR, sin push directo (4.2 · 1, 2) | F0, T3.6 |
+| Controles obligatorios como required checks (4.2 · 3, 7) | T3.5, T3.6 |
+| Validación origen/destino y no omitir etapas (4.2 · 4, 5) | T3.1 |
+| Nadie omite controles (4.2 · 6) | F0 (bypass vacío), T3.6 |
+| Re-ejecución con nuevos commits (4.2 · 8) | T3.1 (`synchronize`), E10 |
+| Protección del pipeline y del modelo (4.2 · 9) | F0 (CODEOWNERS), T1.5, T3.3, T3.6 |
+| git diff, CLI, contexto, SEMMA, OWASP (4.3 · 1–6) | T1.1, T1.3 |
+| Reporte JSON (4.3 · 7) | T1.4 |
+| Códigos de salida y bloqueo por error (4.3 · 8, 9; Tabla 1) | T1.2, T1.5 |
+| Reportes como evidencia y artefactos (4.3 · 10; 4.4 · 10) | T3.3 |
+| Actividades 1–13 del workflow (4.4) | T3.1–T3.5 |
+| Controles por etapa (Tabla 2) | T3.2, T3.5 |
+| Telegram: campos, seguridad, fallo independiente (4.5) | T3.4 |
+| Proyecto de microservicios con pruebas | T2.0–T2.4 |
+| Escenarios E01–E12 (4.6) | F4 |
+| Entregables 1–9 (6) | F0–F5 |
