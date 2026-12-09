@@ -13,7 +13,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import __version__
+from . import ErrorVulnminer, __version__
 
 EXITO = 0
 VULNERABILIDADES = 1
@@ -24,7 +24,7 @@ def _lista(valor, validos, nombre):
     elementos = [v.strip().lower() for v in valor.split(",") if v.strip()]
     malos = [v for v in elementos if v not in validos]
     if malos:
-        raise argparse.ArgumentTypeError(f"{nombre} no válido(s): {', '.join(malos)}. Opciones: {', '.join(validos)}")
+        raise ErrorVulnminer(f"{nombre} no válido(s): {', '.join(malos)}. Opciones: {', '.join(validos)}")
     return elementos
 
 
@@ -34,20 +34,13 @@ def comando_scan(args):
 
     raiz = Path(args.ruta).resolve()
     if not raiz.is_dir():
-        print(f"error: {raiz} no es un directorio", file=sys.stderr)
-        return ERROR_EJECUCION
-    try:
-        estandares = _lista(args.standards, ["owasp2025", "api2023"], "estándar")
-        formatos = _lista(args.format, ["json", "html"], "formato")
-    except argparse.ArgumentTypeError as e:
-        print(f"error: {e}", file=sys.stderr)
-        return ERROR_EJECUCION
+        raise ErrorVulnminer(f"{raiz} no es un directorio")
+    estandares = _lista(args.standards, ["owasp2025", "api2023"], "estándar")
+    formatos = _lista(args.format, ["json", "html"], "formato")
     if not estandares or not formatos:
-        print("error: indique al menos un estándar y un formato", file=sys.stderr)
-        return ERROR_EJECUCION
+        raise ErrorVulnminer("indique al menos un estándar y un formato")
     if args.threshold is not None and not 0 < args.threshold < 1:
-        print("error: el umbral debe estar entre 0 y 1", file=sys.stderr)
-        return ERROR_EJECUCION
+        raise ErrorVulnminer("el umbral debe estar entre 0 y 1")
     if not args.quiet:
         print(f"Analizando {raiz} ...", file=sys.stderr)
     modelo = cargar_modelo(args.modelo)
@@ -215,9 +208,15 @@ def main(argv=None):
     args = ap.parse_args(argv)
     try:
         return args.func(args)
-    except FileNotFoundError as e:
-        print(f"error: {e}", file=sys.stderr)
-        return ERROR_EJECUCION
+    except KeyboardInterrupt:
+        detalle = "análisis interrumpido"
+    except (ErrorVulnminer, OSError) as e:
+        detalle = str(e)
+    except Exception as e:
+        # Cualquier otro fallo también bloquea el merge, pero sin mostrar el traceback crudo.
+        detalle = f"error interno ({type(e).__name__}: {e})"
+    print(f"error de ejecución: {detalle}. El análisis no se completó.", file=sys.stderr)
+    return ERROR_EJECUCION
 
 
 if __name__ == "__main__":
