@@ -2,6 +2,8 @@
 # Cada servicio Python puede ampliarla en su pyproject.toml.
 line-length = 120
 target-version = "py312"
+# Código vulnerable a propósito para probar el motor: no se le aplican las reglas del proyecto.
+extend-exclude = ["security/tests/fixtures"]
 
 [lint]
 select = ["E", "F", "W", "I", "B", "UP", "S", "SIM"]
