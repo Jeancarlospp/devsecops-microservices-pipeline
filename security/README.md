@@ -49,10 +49,17 @@ Se ejecuta desde la carpeta `security/`:
 cd security
 .venv/bin/python -m vulnminer info                         # modelo, métricas y umbrales
 .venv/bin/python -m vulnminer scan ../services --format json --output ../reportes
+.venv/bin/python -m vulnminer scan ../services --base origin/dev   # solo archivos modificados (git diff)
 .venv/bin/python -m vulnminer fragmento archivo.py         # analiza un fragmento suelto
 ```
 
 En Windows usa `.venv\Scripts\python` en lugar de `.venv/bin/python`.
+
+Con `--base <ref>` se analizan solo los archivos añadidos, copiados, modificados o renombrados en
+`git diff <ref>...HEAD` (los cambios propios de la rama, aunque la base haya avanzado), pero el proyecto se
+recorre completo para conocer a qué microservicio pertenece cada archivo y con qué tecnologías está hecho.
+Si ningún archivo modificado es de un tipo soportado, termina con 0 y la nota «sin cambios analizables».
+Solo se ven los cambios con commit; una referencia inexistente termina con 2.
 
 Interfaz que tendrá al completar la fase F1 (la usarán `scripts/check.py` y el pipeline):
 
