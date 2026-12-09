@@ -1,0 +1,34 @@
+# Grafo de graphify: cada integrante lo genera localmente
+graphify-out/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+coverage/
+dist/
+*.tsbuildinfo
+
+# Secretos y configuración local
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# Reportes generados localmente (los del pipeline se guardan como artifacts)
+reportes/
+
+# Sistema operativo y editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

@@ -1,0 +1,14 @@
+# Finales de línea LF en todo el repo (Windows y Linux iguales)
+* text=auto eol=lf
+
+# Scripts de Windows
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binarios
+*.joblib binary
+*.png binary
+*.jpg binary
+*.pdf binary
+graphify-out/graph.json merge=graphify

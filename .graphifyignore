@@ -1,0 +1,12 @@
+# Archivos que no aportan al grafo de conocimiento
+**/node_modules/**
+**/dist/**
+**/coverage/**
+**/.venv/**
+**/*.joblib
+reportes/**
+docs/evidencias/**
+graphify-out/**
+# Copias: las skills canónicas están en .agents/skills/
+.claude/skills/**
+.codex/skills/**

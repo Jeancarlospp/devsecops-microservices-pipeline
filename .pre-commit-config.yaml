@@ -1,0 +1,27 @@
+# Instalar una vez por clon:  pre-commit install
+# Ejecutar a mano:            pre-commit run --all-files
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: no-commit-to-branch
+        args: [--branch, main, --branch, dev, --branch, test]
+      - id: detect-private-key
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+        exclude: \.joblib$
+      - id: check-yaml
+      - id: check-json
+      - id: check-merge-conflict
+      - id: end-of-file-fixer
+        # Archivos generados por graphify: se regeneran tal cual en cada instalación
+        exclude: ^(\.claude/skills/graphify/|\.codex/skills/graphify/|\.codex/hooks\.json$|\.claude/settings\.json$)
+      - id: trailing-whitespace
+        exclude: \.md$
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.8.4
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format

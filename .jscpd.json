@@ -1,0 +1,21 @@
+{
+  "threshold": 3,
+  "minTokens": 50,
+  "minLines": 6,
+  "reporters": ["console"],
+  "format": ["typescript", "javascript", "python"],
+  "path": ["services"],
+  "ignore": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/coverage/**",
+    "**/.venv/**",
+    "**/test/**",
+    "**/tests/**",
+    "**/*.spec.ts",
+    "**/*.test.js",
+    "**/test_*.py"
+  ],
+  "absolute": false,
+  "gitignore": true
+}
