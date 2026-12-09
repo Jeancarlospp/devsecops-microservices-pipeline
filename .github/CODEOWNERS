@@ -1,0 +1,21 @@
+# Dueños de código. Con "Require review from Code Owners" activo (tarea T3.6),
+# todo PR necesita la aprobación de un dueño de los archivos que modifica.
+
+# Revisor general del proyecto
+*                       @Jeancarlospp
+
+# Rutas críticas: pipeline, motor de análisis, scripts y configuración de las IAs.
+# Josue también es dueño para poder aprobar los PRs de Jeancarlo.
+/.github/               @Jeancarlospp @josu4ss
+/security/              @Jeancarlospp @josu4ss
+/scripts/               @Jeancarlospp @josu4ss
+/AGENTS.md              @Jeancarlospp @josu4ss
+/CLAUDE.md              @Jeancarlospp @josu4ss
+/.agents/               @Jeancarlospp @josu4ss
+/.claude/               @Jeancarlospp @josu4ss
+/.codex/                @Jeancarlospp @josu4ss
+
+# Microservicios: el responsable del servicio también puede aprobar
+/services/auth/         @Jeancarlospp @josu4ss
+/services/productos/    @Jeancarlospp @AlexanderToapanta
+/services/pedidos/      @Jeancarlospp @josu4ss
