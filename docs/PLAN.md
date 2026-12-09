@@ -174,6 +174,7 @@ se quedan en el repo del laboratorio.
   2. `feat(vulnminer): analiza los archivos modificados completos con el contexto del proyecto`
      (el microservicio se deduce de la ruta `services/<nombre>/`).
   3. `test(vulnminer): prueba el modo diff con un repositorio git temporal`
+  4. `chore(repo): usa el modo diff y los códigos de salida en scripts/check.py`
 - **Criterios:** con `--base` solo aparecen hallazgos de archivos cambiados; sin archivos soportados → 0 con nota
   «sin cambios analizables»; ref inválida → 2.
 
@@ -202,8 +203,9 @@ se quedan en el repo del laboratorio.
   2. `security(vulnminer): verifica la huella SHA256 del modelo antes de cargarlo`: si no coincide → código 2,
      «modelo alterado».
   3. `test(vulnminer): cubre política de bloqueo y modelo alterado`
-- **Interfaz final que usarán `scripts/check.py` y el pipeline:**
-  `python -m vulnminer scan . --base <ref> --fail-on cualquiera --output reportes -q`
+- **Interfaz final que usarán `scripts/check.py` y el pipeline** (se ejecuta desde `security/`; el objetivo es
+  siempre el proyecto de microservicios, nunca el propio motor):
+  `python -m vulnminer scan ../services --base <ref> --fail-on cualquiera --output ../reportes -q`
 
 ---
 

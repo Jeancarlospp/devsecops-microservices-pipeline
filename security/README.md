@@ -1,0 +1,92 @@
+# Motor de análisis: vulnminer
+
+Modelo de minería de datos (metodología **SEMMA**) que detecta y clasifica posibles vulnerabilidades en
+código de microservicios según **OWASP Top 10:2025** y **OWASP API Security Top 10:2023**. Es el componente
+«Modelo de minería de datos» de las Figuras 2, 5 y 8 del enunciado.
+
+## Procedencia
+
+| Dato | Valor |
+|---|---|
+| Repositorio de origen | [`Jeancarlospp/Clasificador_vulnerabilidades`](https://github.com/Jeancarlospp/Clasificador_vulnerabilidades) (Laboratorio 1) |
+| Commit de origen | `90597b2` |
+| Modelo | `vulnminer/modelos/vulnminer.joblib` |
+| Huella SHA256 | `vulnminer/modelos/vulnminer.joblib.sha256` |
+| Versión de entrenamiento | Python 3.12 · scikit-learn 1.9.1 |
+
+Aquí solo está el **paquete de ejecución**. Los datos, notebooks SEMMA, scripts de entrenamiento y el informe
+siguen en el repositorio del laboratorio. Al incorporarlo se aplicó el formato y las reglas de calidad de este
+proyecto, sin cambiar su comportamiento: los reportes generados son idénticos a los del motor original.
+
+## Cómo reutiliza SEMMA (requisito 4.3.5 del enunciado)
+
+El archivo `.joblib` contiene el modelo **ya ajustado**, incluidas las transformaciones de la etapa *Modify*:
+
+- segmentación del código en unidades (`segmentacion.py`);
+- normalización léxica (`lexico.py`);
+- TF-IDF de tokens y de caracteres, más 149 características de seguridad (`caracteristicas.py`);
+- detector (SVM lineal calibrada), clasificador de categorías OWASP y de CWE, y combinación con la evidencia
+  estática (`modelo.py`);
+- estimación de severidad (`severidad.py`) y catálogo OWASP con recomendaciones (`catalogo.py`).
+
+En el pipeline no se reentrena nada: se cargan exactamente las mismas transformaciones que se evaluaron en el
+Laboratorio 1.
+
+## Instalación (Python 3.12)
+
+Desde la raíz del repositorio:
+
+```bash
+uv venv --python 3.12 security/.venv
+uv pip install --python security/.venv -r security/requirements-dev.txt
+```
+
+## Uso
+
+Se ejecuta desde la carpeta `security/`:
+
+```bash
+cd security
+.venv/bin/python -m vulnminer info                         # modelo, métricas y umbrales
+.venv/bin/python -m vulnminer scan ../services --format json --output ../reportes
+.venv/bin/python -m vulnminer fragmento archivo.py         # analiza un fragmento suelto
+```
+
+En Windows usa `.venv\Scripts\python` en lugar de `.venv/bin/python`.
+
+Interfaz que tendrá al completar la fase F1 (la usarán `scripts/check.py` y el pipeline):
+
+```bash
+python -m vulnminer scan ../services --base origin/dev --fail-on cualquiera --output ../reportes -q
+```
+
+| Código de salida | Significado (Tabla 1 del enunciado) | Disponible desde |
+|---|---|---|
+| 0 | Sin vulnerabilidades bloqueantes | T1.2 |
+| 1 | Vulnerabilidades que incumplen la política: el merge se bloquea | T1.2 |
+| 2 | Error de ejecución: el merge se bloquea preventivamente | T1.2 |
+
+## Verificar la integridad del modelo
+
+```bash
+cd security/vulnminer/modelos
+sha256sum -c vulnminer.joblib.sha256        # Windows: certutil -hashfile vulnminer.joblib SHA256
+```
+
+## Pruebas
+
+```bash
+security/.venv/bin/python -m pytest -q security/tests
+```
+
+`security/tests/fixtures/` contiene código **vulnerable a propósito** para comprobar la clasificación. Está
+excluido de ruff y, por estar dentro de `tests/`, el motor no lo analiza cuando escanea un proyecto.
+
+## Limitaciones conocidas
+
+- El análisis es por unidad de código (función o bloque) y no sigue el flujo de datos entre funciones ni
+  entre archivos.
+- Las categorías A01, A06, A09, API1, API5, API6 y API9 dependen de la lógica de negocio: el reporte las
+  marca para verificación manual o dinámica.
+- Que no haya hallazgos no garantiza ausencia de vulnerabilidades (enunciado, 4.3.1): por eso el pipeline
+  lo complementa con las pruebas de cada etapa.
