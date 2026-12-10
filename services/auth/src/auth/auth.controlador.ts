@@ -10,7 +10,7 @@ import {
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { UsuarioPublico } from '../usuarios/usuario';
 import { UsuariosServicio } from '../usuarios/usuarios.servicio';
-import { CredencialesDto } from './credenciales.dto';
+import { LoginDto, RegistroDto } from './credenciales.dto';
 import { GuardaJwt, UsuarioActual } from './guardas';
 import { TokenEmitido, TokensServicio } from './tokens.servicio';
 
@@ -23,14 +23,14 @@ export class AuthControlador {
 
   @Post('registro')
   @UseGuards(ThrottlerGuard)
-  registrar(@Body() { email, password }: CredencialesDto): Promise<UsuarioPublico> {
+  registrar(@Body() { email, password }: RegistroDto): Promise<UsuarioPublico> {
     return this.usuarios.registrar(email, password);
   }
 
   @Post('login')
   @UseGuards(ThrottlerGuard)
   @HttpCode(200)
-  async login(@Body() { email, password }: CredencialesDto): Promise<TokenEmitido> {
+  async login(@Body() { email, password }: LoginDto): Promise<TokenEmitido> {
     const usuario = await this.usuarios.validarCredenciales(email, password);
     if (!usuario) {
       throw new UnauthorizedException('Correo o contraseña incorrectos');

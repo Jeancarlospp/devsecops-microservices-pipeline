@@ -26,6 +26,10 @@ describe('GET /auth/perfil (autenticación con JWT)', () => {
     });
   });
 
+  it('acepta el esquema Bearer sin distinguir mayúsculas', async () => {
+    await perfil(`bearer ${firmarToken()}`).expect(200);
+  });
+
   it('acepta el token emitido por el propio login', async () => {
     const servidor = app.getHttpServer();
     const credenciales = { ...CLIENTE_DE_PRUEBA, email: 'luis@correo.com' };

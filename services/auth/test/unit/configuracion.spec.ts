@@ -50,7 +50,7 @@ describe('cargarConfiguracion', () => {
     ['supera 72 bytes', 'ñ'.repeat(40)],
   ])('no arranca si ADMIN_PASSWORD %s', (_caso, valor) => {
     expect(() => cargarConfiguracion({ ...ENTORNO_DE_PRUEBA, ADMIN_PASSWORD: valor })).toThrow(
-      /ADMIN_PASSWORD .* entre 12 y 72 caracteres/,
+      /ADMIN_PASSWORD .* al menos 12 caracteres y no más de 72 bytes/,
     );
   });
 

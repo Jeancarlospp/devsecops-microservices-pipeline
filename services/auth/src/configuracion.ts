@@ -44,7 +44,7 @@ function leerAdmin(entorno: NodeJS.ProcessEnv, errores: string[]) {
     Buffer.byteLength(adminPassword) > MAXIMO_BYTES_BCRYPT
   ) {
     errores.push(
-      `ADMIN_PASSWORD es obligatoria y debe tener entre ${LONGITUD_MINIMA_ADMIN} y ${MAXIMO_BYTES_BCRYPT} caracteres`,
+      `ADMIN_PASSWORD es obligatoria y debe tener al menos ${LONGITUD_MINIMA_ADMIN} caracteres y no más de ${MAXIMO_BYTES_BCRYPT} bytes`,
     );
   }
   return { adminEmail, adminPassword };

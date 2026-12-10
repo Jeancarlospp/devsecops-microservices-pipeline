@@ -14,7 +14,7 @@ Registro de usuarios, login y emisión del JWT que usan los demás servicios. Ta
 | `PORT` | no (3001) | Puerto HTTP. |
 | `JWT_SECRET` | sí | Firma HS256 del JWT; mínimo 32 caracteres. |
 | `ADMIN_EMAIL` | sí | Correo del administrador inicial. |
-| `ADMIN_PASSWORD` | sí | Contraseña del administrador inicial, de 12 a 72 caracteres (se guarda con bcrypt). |
+| `ADMIN_PASSWORD` | sí | Contraseña del administrador inicial, al menos 12 caracteres y no más de 72 bytes (se guarda con bcrypt). |
 | `DB_PATH` | no | Archivo SQLite; en docker, `/app/data/auth.db`. Sin ella, la base es en memoria. |
 
 Si falta una variable obligatoria o no es válida, el servicio no arranca y enumera los problemas sin mostrar los
@@ -24,7 +24,8 @@ valores. El admin se crea solo la primera vez: cambiar `ADMIN_PASSWORD` después
 ## Uso
 
 ```bash
-npm ci                    # npm ≥ 11 solo ejecuta los scripts de instalación aprobados en "allowScripts"
+npm ci                    # npm ≥ 11 solo ejecuta los scripts de instalación aprobados en "allowScripts";
+                          # el Dockerfile lo garantiza con --ignore-scripts + npm rebuild de esos módulos
 npm run lint && npm run format:check
 npm test                  # todas las pruebas; o por tipo: test:unit, test:integration, test:api, test:auth
 npm run build && JWT_SECRET=... ADMIN_EMAIL=... ADMIN_PASSWORD=... npm start

@@ -44,6 +44,17 @@ describe('POST /auth/login', () => {
     expect(JSON.stringify(malaClave.body)).not.toContain('clave-equivocada');
   });
 
+  it.each([
+    ['una contraseña corta', { ...CLIENTE_DE_PRUEBA, password: 'corta' }],
+    ['un correo con formato inválido', { ...CLIENTE_DE_PRUEBA, email: 'no-es-correo' }],
+  ])('responde 401 (no 400) con %s que no coincide', async (_caso, cuerpo) => {
+    await login(cuerpo).expect(401);
+  });
+
+  it('responde 400 si la contraseña supera 72 bytes (bcrypt la truncaría)', async () => {
+    await login({ ...CLIENTE_DE_PRUEBA, password: 'ñ'.repeat(40) }).expect(400);
+  });
+
   it('responde 400 con un cuerpo inválido', async () => {
     await login({ email: 'ana@correo.com' }).expect(400);
   });

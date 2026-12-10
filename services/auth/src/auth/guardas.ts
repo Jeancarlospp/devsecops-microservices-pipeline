@@ -15,7 +15,8 @@ interface PeticionAutenticada {
   usuario?: UsuarioPublico;
 }
 
-const CABECERA_BEARER = /^Bearer (\S+)$/;
+/** El esquema de autenticación HTTP no distingue mayúsculas (RFC 9110). */
+const CABECERA_BEARER = /^Bearer\s+(\S+)$/i;
 
 const peticionDe = (contexto: ExecutionContext): PeticionAutenticada =>
   contexto.switchToHttp().getRequest<PeticionAutenticada>();

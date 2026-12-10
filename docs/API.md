@@ -32,7 +32,7 @@ Las decisiones y su justificación están en `docs/PLAN.md` (T2.0).
   | `rol` | string | `admin` o `cliente` |
   | `exp` | número | expiración (Unix); el token dura **15 minutos** |
 
-- Se envía en la cabecera `Authorization: Bearer <token>`. Un token ausente, mal formado, con firma inválida,
+- Se envía en la cabecera `Authorization: Bearer <token>` (el esquema `Bearer` no distingue mayúsculas). Un token ausente, mal formado, con firma inválida,
   expirado, sin alguno de los claims obligatorios (`exp` incluido: se exige explícitamente, porque las librerías
   aceptan por defecto tokens sin expiración), con `sub` que no sea un entero en texto o con un `rol` desconocido
   → **401**.
@@ -72,7 +72,8 @@ consultas SQL, rutas internas ni secretos.
 { "email": "ana@correo.com", "password": "una-clave-segura" }
 ```
 
-- `email`: correo válido, máx. 254 caracteres. `password`: de 8 a 72 caracteres (límite de bcrypt).
+- `email`: correo válido, máx. 254 caracteres. `password`: mínimo 8 caracteres y máximo 72 bytes en
+  UTF-8 (límite de bcrypt: 72 caracteres sin tildes ni ñ; una más larga se rechaza en lugar de truncarse).
 - `201` → `{ "id": 7, "email": "ana@correo.com", "rol": "cliente" }` (nunca devuelve la contraseña ni su hash).
 - `400` entrada inválida · `409` correo ya registrado.
 
@@ -83,7 +84,8 @@ consultas SQL, rutas internas ni secretos.
 ```
 
 - `200` → `{ "access_token": "<jwt>", "token_type": "Bearer", "expires_in": 900 }`
-- `401` con el mismo mensaje si el correo no existe o la contraseña no coincide · `429` demasiados intentos.
+- `401` con el mismo mensaje si el correo no existe o la contraseña no coincide · `400` si falta un campo o la
+  contraseña supera 72 bytes · `429` demasiados intentos.
 - Si el correo no existe, se compara igualmente contra un hash bcrypt de relleno: el tiempo de respuesta no revela
   qué correos están registrados.
 
