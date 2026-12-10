@@ -1,0 +1,66 @@
+# Orquestación local de los microservicios de la tienda (contrato en docs/API.md).
+#
+#   Validar:   docker compose --env-file .env.example config
+#   Levantar:  cp .env.example .env   (y reemplaza los valores de ejemplo)
+#              docker compose up --build
+#
+# Los secretos no tienen valores por defecto: salen siempre del .env local, que nunca se sube al repositorio.
+name: tienda
+
+x-endurecimiento: &endurecimiento
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+services:
+  auth:
+    <<: *endurecimiento
+    build: ./services/auth
+    environment:
+      PORT: "3001"
+      JWT_SECRET: ${JWT_SECRET}
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      DB_PATH: /app/data/auth.db
+    ports:
+      - "127.0.0.1:3001:3001"
+    volumes:
+      - auth-datos:/app/data
+
+  productos:
+    <<: *endurecimiento
+    build: ./services/productos
+    environment:
+      PORT: "8000"
+      JWT_SECRET: ${JWT_SECRET}
+      DB_PATH: /app/data/productos.db
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - productos-datos:/app/data
+
+  pedidos:
+    <<: *endurecimiento
+    build: ./services/pedidos
+    environment:
+      PORT: "3002"
+      JWT_SECRET: ${JWT_SECRET}
+      PRODUCTOS_URL: http://productos:8000
+      DB_PATH: /app/data/pedidos.db
+    ports:
+      - "127.0.0.1:3002:3002"
+    volumes:
+      - pedidos-datos:/app/data
+    depends_on:
+      productos:
+        condition: service_healthy
+
+volumes:
+  auth-datos:
+  productos-datos:
+  pedidos-datos:

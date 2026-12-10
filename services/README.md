@@ -25,3 +25,5 @@ docker compose up --build
 - Pruebas separadas por tipo (estructura obligatoria del PLAN): unitarias, integración, API y autenticación.
 - `Dockerfile` que ejecuta el servicio con un usuario **sin privilegios**, crea `/app/data` con ese usuario como
   dueño, no copia secretos y define un `HEALTHCHECK` contra `GET /health` (sin `curl`: con `node -e` o `python -c`).
+- Funciona con las restricciones de `docker-compose.yml`: sistema de archivos de solo lectura (solo escribe en
+  `/app/data` y `/tmp`), sin capacidades de Linux (`cap_drop: ALL`) y con `no-new-privileges`.
