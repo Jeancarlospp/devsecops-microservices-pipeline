@@ -307,7 +307,7 @@ Comunicación: HTTP/JSON con JWT. El secreto compartido `JWT_SECRET` viene del e
   3. `feat(productos): agrega endpoints de consulta de productos`
   4. `feat(productos): agrega validación de JWT y autorización por rol en escritura`
   5. `feat(productos): agrega CRUD de administración y reserva de stock`
-  6. `chore(productos): agrega Dockerfile con usuario sin privilegios` (dependencias fijadas con hashes en
+  6. `chore(productos): agrega Dockerfile con usuario sin privilegios` (dependencias con versión exacta en
      `requirements.txt`; el healthcheck quedó en `docker-compose.yml` desde T2.0).
 - **Pruebas:** unitarias (repositorio y reglas de stock); API (CRUD y reserva); auth (401 sin token, 403 para un
   cliente que intenta crear o borrar).

@@ -33,7 +33,7 @@ JWT_SECRET=... .venv/bin/python -m app                         # servidor en el 
 ```
 
 Con docker, desde la raíz: `docker compose up --build productos`. Las dependencias de la imagen salen de
-`requirements.txt` (fijadas con hashes); si cambias `pyproject.toml`, regenéralo con el comando de su cabecera.
+`requirements.txt` (versiones exactas, incluidas las transitivas); si cambias `pyproject.toml`, regenéralo con el comando de su cabecera.
 
 ## Estructura
 

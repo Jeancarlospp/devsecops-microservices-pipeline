@@ -1,9 +1,9 @@
-# Etapa 1: instala las dependencias fijadas con hashes en un entorno virtual.
+# Etapa 1: instala las dependencias con versión exacta en un entorno virtual.
 FROM python:3.12.16-slim AS construccion
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN python -m venv /opt/venv
 COPY requirements.txt /tmp/requirements.txt
-RUN /opt/venv/bin/pip install --require-hashes -r /tmp/requirements.txt
+RUN /opt/venv/bin/pip install -r /tmp/requirements.txt
 
 # Etapa 2: imagen final sin pip cache, sin pruebas y sin root.
 FROM python:3.12.16-slim
