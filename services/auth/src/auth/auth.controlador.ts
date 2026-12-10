@@ -1,7 +1,16 @@
-import { Body, Controller, HttpCode, Post, UnauthorizedException } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Post,
+  UnauthorizedException,
+  UseGuards,
+} from '@nestjs/common';
 import { UsuarioPublico } from '../usuarios/usuario';
 import { UsuariosServicio } from '../usuarios/usuarios.servicio';
 import { CredencialesDto } from './credenciales.dto';
+import { GuardaJwt, UsuarioActual } from './guardas';
 import { TokenEmitido, TokensServicio } from './tokens.servicio';
 
 @Controller('auth')
@@ -24,5 +33,11 @@ export class AuthControlador {
       throw new UnauthorizedException('Correo o contraseña incorrectos');
     }
     return this.tokens.emitir(usuario);
+  }
+
+  @Get('perfil')
+  @UseGuards(GuardaJwt)
+  perfil(@UsuarioActual() usuario: UsuarioPublico): UsuarioPublico {
+    return usuario;
   }
 }

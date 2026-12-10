@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { JwtService, JwtSignOptions } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module';
 import { Configuracion } from '../src/configuracion';
@@ -19,4 +20,14 @@ export async function crearApp(
   const app = configurarApp(modulo.createNestApplication({ logger: ['error'] }));
   await app.init();
   return app;
+}
+
+export const jwtDePrueba = new JwtService({ secret: SECRETO_DE_PRUEBA });
+
+/** Firma un token con el secreto de prueba; por defecto, un cliente válido por 15 minutos. */
+export function firmarToken(
+  claims: Record<string, unknown> = { sub: '1', email: 'ana@correo.com', rol: 'cliente' },
+  opciones: JwtSignOptions = { algorithm: 'HS256', expiresIn: 900 },
+): string {
+  return jwtDePrueba.sign(claims, opciones);
 }
