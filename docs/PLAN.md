@@ -30,7 +30,7 @@
 | T1.3 | Modo diff (`--base`) | Jeancarlo | T1.2 | ✅ |
 | T1.4 | Reporte JSON completo | Jeancarlo | T1.3 | ✅ |
 | T1.5 | Política de bloqueo e integridad del modelo | Jeancarlo | T1.4 | ✅ |
-| T2.0 | Estructura de servicios, contrato de API y docker-compose | Alexander | F0 | ⬜ |
+| T2.0 | Estructura de servicios, contrato de API y docker-compose | Alexander | F0 | ✅ |
 | T2.1 | Microservicio `auth` (NestJS) | Jeancarlo | T2.0 | ⬜ |
 | T2.2 | Microservicio `productos` (FastAPI) | Alexander | T2.0 | ⬜ |
 | T2.3 | Microservicio `pedidos` (Express) | Josue | T2.0 | ⬜ |
@@ -285,11 +285,13 @@ Comunicación: HTTP/JSON con JWT. El secreto compartido `JWT_SECRET` viene del e
   1. `chore(auth): inicializa el proyecto NestJS con lint, formato y jest`
      (scripts `lint`, `format:check`, `test`, `test:unit`, `test:integration`, `test:api`, `test:auth`).
   2. `feat(auth): agrega registro de usuarios con contraseña cifrada con bcrypt`
+     (incluye ValidationPipe con whitelist: el registro lo necesita para validar y descartar `rol`).
   3. `feat(auth): agrega login que emite JWT firmado con secreto de entorno`
   4. `feat(auth): agrega guardas de JWT y de roles y el endpoint de perfil`
-  5. `security(auth): agrega helmet, ValidationPipe con whitelist y límite de peticiones`
+  5. `security(auth): agrega helmet y límite de peticiones en login y registro`
   6. `feat(auth): crea el admin inicial desde variables de entorno`
-  7. `chore(auth): agrega Dockerfile y healthcheck`
+  7. `chore(auth): agrega Dockerfile con usuario sin privilegios` (el healthcheck quedó en
+     `docker-compose.yml` desde T2.0).
 - **Pruebas:** unitarias del servicio de usuarios y del JWT; API (registro, login y perfil con supertest);
   auth (sin token → 401, token inválido o expirado → 401, rol insuficiente → 403).
 - **Criterios:** vulnminer con 0 hallazgos sobre `services/auth`; ninguna contraseña ni secreto en logs ni respuestas;
