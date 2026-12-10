@@ -5,10 +5,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StrictInt, StringConstraints
 
-from app.base_datos import Producto
+from app.base_datos import MAXIMO_ENTERO_SQLITE, Producto
 from app.repositorio import DatosProducto
-
-MAXIMO_ENTERO_SQLITE = 2**63 - 1
 
 
 def _solo_numero(valor: object) -> object:

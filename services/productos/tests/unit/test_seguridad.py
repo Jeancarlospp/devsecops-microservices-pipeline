@@ -1,8 +1,7 @@
-import base64
-import json
 import time
 import warnings
 
+import jwt
 import pytest
 from jwt.warnings import InsecureKeyLengthWarning
 
@@ -17,10 +16,7 @@ def _sin(claim: str) -> dict:
 
 
 def _token_alg_none() -> str:
-    def b64(objeto: dict) -> str:
-        return base64.urlsafe_b64encode(json.dumps(objeto).encode()).rstrip(b"=").decode()
-
-    return f"{b64({'alg': 'none', 'typ': 'JWT'})}.{b64(claims_de())}."
+    return jwt.encode(claims_de(), None, algorithm="none")
 
 
 def _token_hs512() -> str:

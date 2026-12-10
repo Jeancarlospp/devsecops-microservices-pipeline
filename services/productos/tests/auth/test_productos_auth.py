@@ -2,9 +2,7 @@
 
 import pytest
 
-from tests.conftest import bearer, claims_de, firmar_token
-
-TECLADO = {"nombre": "Teclado", "descripcion": "", "precio": 45.5, "stock": 12}
+from tests.conftest import TECLADO, bearer, claims_de, firmar_token
 
 
 @pytest.fixture

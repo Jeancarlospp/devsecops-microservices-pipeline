@@ -3,7 +3,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.base_datos import crear_motor
-from app.repositorio import DatosProducto, ProductosRepositorio, StockInsuficiente
+from app.repositorio import DatosProducto, ProductoNoEncontrado, ProductosRepositorio, StockInsuficiente
 
 TECLADO = DatosProducto(nombre="Teclado", descripcion="Mecánico, USB", precio_centavos=4550, stock=12)
 
@@ -20,7 +20,8 @@ def test_crea_y_obtiene(repositorio):
     creado = repositorio.crear(TECLADO)
     assert creado.id == 1
     assert repositorio.obtener(1).nombre == "Teclado"
-    assert repositorio.obtener(99) is None
+    with pytest.raises(ProductoNoEncontrado):
+        repositorio.obtener(99)
 
 
 def test_lista_en_orden_de_id(repositorio):
@@ -38,14 +39,17 @@ def test_reemplaza_todos_los_campos(repositorio):
         5000,
         4,
     )
-    assert repositorio.reemplazar(99, TECLADO) is None
+    with pytest.raises(ProductoNoEncontrado):
+        repositorio.reemplazar(99, TECLADO)
 
 
 def test_borra(repositorio):
     repositorio.crear(TECLADO)
-    assert repositorio.borrar(1) is True
-    assert repositorio.obtener(1) is None
-    assert repositorio.borrar(1) is False
+    repositorio.borrar(1)
+    with pytest.raises(ProductoNoEncontrado):
+        repositorio.obtener(1)
+    with pytest.raises(ProductoNoEncontrado):
+        repositorio.borrar(1)
 
 
 def test_reserva_descuenta_y_devuelve_el_restante(repositorio):
@@ -63,7 +67,8 @@ def test_reserva_sin_stock_suficiente_no_cambia_el_stock(repositorio):
 
 
 def test_reserva_de_producto_inexistente(repositorio):
-    assert repositorio.reservar(99, 1) is None
+    with pytest.raises(ProductoNoEncontrado):
+        repositorio.reservar(99, 1)
 
 
 @pytest.mark.parametrize(

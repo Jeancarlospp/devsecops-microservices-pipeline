@@ -4,6 +4,9 @@ from sqlalchemy import CheckConstraint, Engine, String, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from sqlalchemy.pool import StaticPool
 
+# Mayor entero que guarda SQLite: un id o un stock por encima es inválido (400), no un error interno.
+MAXIMO_ENTERO_SQLITE = 2**63 - 1
+
 
 class Base(DeclarativeBase):
     pass

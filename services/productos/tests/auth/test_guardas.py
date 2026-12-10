@@ -64,7 +64,3 @@ def test_el_rol_requerido_pasa(cliente, ruta, rol):
 @pytest.mark.parametrize(("ruta", "rol"), [("/solo-admin", "cliente"), ("/solo-cliente", "admin")])
 def test_otro_rol_responde_403(cliente, ruta, rol):
     assert cliente.get(ruta, headers=bearer(rol)).status_code == 403
-
-
-def test_sin_token_responde_401_y_no_403(cliente):
-    assert cliente.get("/solo-admin").status_code == 401

@@ -1,8 +1,7 @@
 import pytest
 
-from tests.conftest import bearer
+from tests.conftest import TECLADO, bearer
 
-TECLADO = {"nombre": "Teclado", "descripcion": "Mecánico, USB", "precio": 45.5, "stock": 12}
 ADMIN = bearer("admin")
 
 
@@ -68,13 +67,15 @@ def test_entrada_invalida_responde_400(cliente, cuerpo):
     assert cliente.post("/productos", json=cuerpo, headers=ADMIN).status_code == 400
 
 
-@pytest.mark.parametrize("valor", ["NaN", "Infinity"])
-def test_precio_no_finito_responde_400(cliente, valor):
-    cuerpo = f'{{"nombre": "X", "descripcion": "", "precio": {valor}, "stock": 1}}'
+@pytest.mark.parametrize(
+    "cuerpo",
+    [
+        '{"nombre": "X", "descripcion": "", "precio": NaN, "stock": 1}',
+        '{"nombre": "X", "descripcion": "", "precio": Infinity, "stock": 1}',
+        '{"nombre": ',
+    ],
+    ids=["precio NaN", "precio Infinity", "JSON mal formado"],
+)
+def test_cuerpo_crudo_invalido_responde_400(cliente, cuerpo):
     headers = {**ADMIN, "Content-Type": "application/json"}
     assert cliente.post("/productos", content=cuerpo, headers=headers).status_code == 400
-
-
-def test_json_mal_formado_responde_400(cliente):
-    headers = {**ADMIN, "Content-Type": "application/json"}
-    assert cliente.post("/productos", content='{"nombre": ', headers=headers).status_code == 400

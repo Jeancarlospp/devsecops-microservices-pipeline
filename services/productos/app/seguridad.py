@@ -38,7 +38,7 @@ def verificar_token(token: str, secreto: str) -> Usuario | None:
     return Usuario(id=int(sub), email=email, rol=rol)
 
 
-def usuario_actual(peticion: Request, authorization: Annotated[str | None, Header()] = None) -> Usuario:
+async def usuario_actual(peticion: Request, authorization: Annotated[str | None, Header()] = None) -> Usuario:
     """Exige `Authorization: Bearer <jwt>` válido; si no, 401."""
     coincidencia = _CABECERA_BEARER.fullmatch(authorization or "")
     usuario = coincidencia and verificar_token(coincidencia[1], peticion.app.state.configuracion.jwt_secret)
@@ -48,7 +48,7 @@ def usuario_actual(peticion: Request, authorization: Annotated[str | None, Heade
 
 
 def _requiere_rol(rol: str):
-    def verificar(usuario: Annotated[Usuario, Depends(usuario_actual)]) -> Usuario:
+    async def verificar(usuario: Annotated[Usuario, Depends(usuario_actual)]) -> Usuario:
         if usuario.rol != rol:
             raise HTTPException(status_code=403, detail="Tu rol no tiene permiso para esta operación")
         return usuario

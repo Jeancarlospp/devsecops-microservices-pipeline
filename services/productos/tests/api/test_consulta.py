@@ -1,5 +1,7 @@
 import pytest
 
+from tests.conftest import TECLADO
+
 
 def test_lista_vacia(cliente):
     respuesta = cliente.get("/productos")
@@ -9,7 +11,7 @@ def test_lista_vacia(cliente):
 
 def test_lista_los_productos_sin_token(cliente, crear_producto):
     crear_producto()
-    crear_producto(nombre="Ratón", descripcion="", precio_centavos=1500, stock=0)
+    crear_producto(nombre="Ratón", descripcion="", precio=15, stock=0)
     assert [p["nombre"] for p in cliente.get("/productos").json()] == ["Teclado", "Ratón"]
 
 
@@ -17,13 +19,7 @@ def test_obtiene_un_producto_con_el_formato_del_contrato(cliente, crear_producto
     producto_id = crear_producto()
     respuesta = cliente.get(f"/productos/{producto_id}")
     assert respuesta.status_code == 200
-    assert respuesta.json() == {
-        "id": producto_id,
-        "nombre": "Teclado",
-        "descripcion": "Mecánico, USB",
-        "precio": 45.5,
-        "stock": 12,
-    }
+    assert respuesta.json() == {"id": producto_id, **TECLADO}
 
 
 def test_producto_inexistente_responde_404(cliente):

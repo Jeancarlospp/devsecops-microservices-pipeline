@@ -41,7 +41,7 @@ Con docker, desde la raíz: `docker compose up --build productos`. Las dependenc
 app/
   __main__.py          arranque (python -m app): valida el entorno y levanta uvicorn
   configuracion.py     validación de variables de entorno
-  main.py              crear_app: rutas, motor SQLite y respuesta 400 para entradas inválidas
+  main.py              crear_app: rutas, motor SQLite y respuestas 400 / 404 / 409
   base_datos.py        modelo SQLAlchemy (precio en centavos enteros)
   repositorio.py       consultas y reserva atómica de stock
   esquemas.py          Pydantic de entrada (estricto, sin campos extra) y de salida

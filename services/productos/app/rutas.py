@@ -1,38 +1,28 @@
-"""Endpoints de /productos."""
+"""Endpoints de /productos. ProductoNoEncontrado y StockInsuficiente se traducen a 404 y 409 en main.py."""
 
 from collections.abc import Iterator
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
+from fastapi import APIRouter, Depends, Path, Request
 from sqlalchemy.orm import Session
 
+from app.base_datos import MAXIMO_ENTERO_SQLITE
 from app.esquemas import ProductoEntrada, ProductoSalida, ReservaEntrada, ReservaSalida
-from app.repositorio import ProductosRepositorio, StockInsuficiente
+from app.repositorio import ProductosRepositorio
 from app.seguridad import SoloAdmin, SoloCliente
 
-# Un id fuera de [1, 2^63-1] es inválido (400), no inexistente: SQLite no admite enteros mayores.
-IdProducto = Annotated[int, Path(gt=0, le=2**63 - 1)]
+IdProducto = Annotated[int, Path(gt=0, le=MAXIMO_ENTERO_SQLITE)]
 
 
 def obtener_repositorio(peticion: Request) -> Iterator[ProductosRepositorio]:
-    with Session(peticion.app.state.motor) as sesion:
+    # Sin expirar al confirmar: la respuesta usa los datos ya cargados, sin un SELECT extra.
+    with Session(peticion.app.state.motor, expire_on_commit=False) as sesion:
         yield ProductosRepositorio(sesion)
 
 
 Repositorio = Annotated[ProductosRepositorio, Depends(obtener_repositorio)]
 
 rutas = APIRouter(prefix="/productos")
-
-
-def _no_encontrado() -> HTTPException:
-    return HTTPException(status_code=404, detail="Producto no encontrado")
-
-
-def _producto_o_404(repositorio: ProductosRepositorio, producto_id: int):
-    producto = repositorio.obtener(producto_id)
-    if producto is None:
-        raise _no_encontrado()
-    return producto
 
 
 @rutas.get("")
@@ -42,7 +32,7 @@ def listar(repositorio: Repositorio) -> list[ProductoSalida]:
 
 @rutas.get("/{producto_id}")
 def obtener(producto_id: IdProducto, repositorio: Repositorio) -> ProductoSalida:
-    return ProductoSalida.desde(_producto_o_404(repositorio, producto_id))
+    return ProductoSalida.desde(repositorio.obtener(producto_id))
 
 
 @rutas.post("", status_code=201)
@@ -54,27 +44,17 @@ def crear(entrada: ProductoEntrada, repositorio: Repositorio, _admin: SoloAdmin)
 def reemplazar(
     producto_id: IdProducto, entrada: ProductoEntrada, repositorio: Repositorio, _admin: SoloAdmin
 ) -> ProductoSalida:
-    producto = repositorio.reemplazar(producto_id, entrada.a_datos())
-    if producto is None:
-        raise _no_encontrado()
-    return ProductoSalida.desde(producto)
+    return ProductoSalida.desde(repositorio.reemplazar(producto_id, entrada.a_datos()))
 
 
 @rutas.delete("/{producto_id}", status_code=204)
-def borrar(producto_id: IdProducto, repositorio: Repositorio, _admin: SoloAdmin) -> Response:
-    if not repositorio.borrar(producto_id):
-        raise _no_encontrado()
-    return Response(status_code=204)
+def borrar(producto_id: IdProducto, repositorio: Repositorio, _admin: SoloAdmin) -> None:
+    repositorio.borrar(producto_id)
 
 
 @rutas.post("/{producto_id}/reservar")
 def reservar(
     producto_id: IdProducto, entrada: ReservaEntrada, repositorio: Repositorio, _cliente: SoloCliente
 ) -> ReservaSalida:
-    try:
-        restante = repositorio.reservar(producto_id, entrada.cantidad)
-    except StockInsuficiente:
-        raise HTTPException(status_code=409, detail="Stock insuficiente") from None
-    if restante is None:
-        raise _no_encontrado()
+    restante = repositorio.reservar(producto_id, entrada.cantidad)
     return ReservaSalida(producto_id=producto_id, cantidad_reservada=entrada.cantidad, stock_restante=restante)
