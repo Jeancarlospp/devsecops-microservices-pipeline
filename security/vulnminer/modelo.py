@@ -17,8 +17,11 @@ Las reglas de análisis estático solo aportan variables y evidencias; la decisi
 categorías las determina el modelo entrenado.
 """
 
+import hashlib
 import json
+import re
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import joblib
 import numpy as np
@@ -37,6 +40,7 @@ from sklearn.pipeline import FeatureUnion, Pipeline
 from sklearn.preprocessing import FunctionTransformer, MaxAbsScaler
 from sklearn.svm import LinearSVC
 
+from . import ErrorVulnminer
 from . import caracteristicas as C
 from .catalogo import API2023, OWASP2025
 from .lexico import preparar, tokenizar_preparado
@@ -370,8 +374,42 @@ class ModeloVulnminer:
 
     # ----- persistencia -----
     def guardar(self, ruta):
+        """Guarda el modelo y su huella, que el motor exige antes de cargarlo."""
         joblib.dump(self, ruta, compress=3)
+        registrar_huella(Path(ruta))
 
     @staticmethod
     def cargar(ruta):
         return joblib.load(ruta)
+
+
+# ----- integridad del modelo (huella SHA256 en <modelo>.sha256, formato de sha256sum) -----
+def ruta_huella(ruta: Path) -> Path:
+    return ruta.with_name(ruta.name + ".sha256")
+
+
+def registrar_huella(ruta: Path) -> None:
+    huella = hashlib.sha256(ruta.read_bytes()).hexdigest()
+    ruta_huella(ruta).write_text(f"{huella}  {ruta.name}\n", encoding="utf-8")
+
+
+def leer_modelo_verificado(ruta: Path) -> bytes:
+    """Lee el modelo y comprueba su SHA256 con el registrado; devuelve los bytes verificados.
+
+    Se cargan exactamente esos bytes: joblib usa pickle y deserializar un archivo alterado puede ejecutar código,
+    así que el archivo no se vuelve a abrir después de verificarlo.
+    """
+    archivo_huella = ruta_huella(ruta)
+    if not archivo_huella.is_file():
+        raise ErrorVulnminer(f"el modelo {ruta} no tiene huella registrada ({archivo_huella.name})")
+    try:
+        partes = archivo_huella.read_text(encoding="utf-8-sig").split()
+    except UnicodeDecodeError as e:
+        raise ErrorVulnminer(f"{archivo_huella.name} no está en UTF-8; regénerelo en el formato de sha256sum") from e
+    registrada = partes[0].lower() if partes else ""
+    if not re.fullmatch(r"[0-9a-f]{64}", registrada):
+        raise ErrorVulnminer(f"la huella registrada en {archivo_huella.name} no es un SHA256 válido")
+    datos = ruta.read_bytes()
+    if hashlib.sha256(datos).hexdigest() != registrada:
+        raise ErrorVulnminer(f"modelo alterado: la huella SHA256 de {ruta.name} no coincide con la registrada")
+    return datos

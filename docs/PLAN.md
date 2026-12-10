@@ -28,7 +28,7 @@
 | T1.1 | Motor vulnminer incorporado al repo | Jeancarlo | F0 | ✅ |
 | T1.2 | Códigos de salida 0 / 1 / 2 | Jeancarlo | T1.1 | ✅ |
 | T1.3 | Modo diff (`--base`) | Jeancarlo | T1.2 | ✅ |
-| T1.4 | Reporte JSON completo | Jeancarlo | T1.3 | ⬜ |
+| T1.4 | Reporte JSON completo | Jeancarlo | T1.3 | ✅ |
 | T1.5 | Política de bloqueo e integridad del modelo | Jeancarlo | T1.4 | ⬜ |
 | T2.0 | Estructura de servicios, contrato de API y docker-compose | Alexander | F0 | ⬜ |
 | T2.1 | Microservicio `auth` (NestJS) | Jeancarlo | T2.0 | ⬜ |
@@ -217,6 +217,18 @@ se quedan en el repo del laboratorio.
   2. `security(vulnminer): verifica la huella SHA256 del modelo antes de cargarlo`: si no coincide → código 2,
      «modelo alterado».
   3. `test(vulnminer): cubre política de bloqueo y modelo alterado`
+- **Decisiones (acordadas al iniciar la tarea)**
+  - **Hallazgos bloqueantes.** Cada hallazgo lleva `bloqueante` (su severidad alcanza la de `--fail-on`) y el reporte
+    `hallazgos_bloqueantes`. El resultado es `RECHAZADO` (código 1) solo si hay al menos un hallazgo bloqueante;
+    `total_hallazgos` sigue contando todos. Es la decisión «¿Hallazgos bloqueantes?» de la Figura 5.
+  - **Huella obligatoria.** Todo modelo se verifica contra el `.sha256` que está a su lado **antes** de deserializarlo
+    (joblib usa pickle, que puede ejecutar código): sin huella → código 2 «sin huella registrada»; huella distinta →
+    código 2 «modelo alterado».
+  - `scripts/check.py` pasa `--fail-on cualquiera` de forma explícita, igual que el pipeline.
+  - La huella no impide que un PR cambie a la vez el modelo y su `.sha256`; eso lo cubren T3.3 (el pipeline ejecuta
+    el motor de la rama base) y CODEOWNERS (política 9).
+- **Criterios:** con `--fail-on alta`, un hallazgo de severidad Media no bloquea (código 0) y uno Alta o Crítica sí
+  (código 1); un modelo con un byte cambiado o sin `.sha256` → código 2 sin cargarlo.
 - **Interfaz final que usarán `scripts/check.py` y el pipeline** (se ejecuta desde `security/`; el objetivo es
   siempre el proyecto de microservicios, nunca el propio motor):
   `python -m vulnminer scan ../services --base <ref> --fail-on cualquiera --output ../reportes -q`

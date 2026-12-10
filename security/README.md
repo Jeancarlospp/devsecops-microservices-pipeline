@@ -61,17 +61,21 @@ recorre completo para conocer a qué microservicio pertenece cada archivo y con 
 Si ningún archivo modificado es de un tipo soportado, termina con 0 y la nota «sin cambios analizables».
 Solo se ven los cambios con commit; una referencia inexistente termina con 2.
 
-Interfaz que tendrá al completar la fase F1 (la usarán `scripts/check.py` y el pipeline):
+Interfaz que usan `scripts/check.py` y el pipeline:
 
 ```bash
 python -m vulnminer scan ../services --base origin/dev --fail-on cualquiera --output ../reportes -q
 ```
 
-| Código de salida | Significado (Tabla 1 del enunciado) | Disponible desde |
-|---|---|---|
-| 0 | Sin vulnerabilidades bloqueantes | T1.2 |
-| 1 | Vulnerabilidades que incumplen la política: el merge se bloquea | T1.2 |
-| 2 | Error de ejecución: el merge se bloquea preventivamente | T1.2 |
+`--fail-on` fija la severidad mínima que bloquea el merge: `cualquiera` (por defecto, acordado por el equipo: todo
+hallazgo bloquea), `baja`, `media`, `alta` o `critica`. Los hallazgos por debajo de esa severidad aparecen en el
+reporte con `bloqueante: false` y no cambian el resultado.
+
+| Código de salida | Significado (Tabla 1 del enunciado) |
+|---|---|
+| 0 | Sin vulnerabilidades bloqueantes |
+| 1 | Vulnerabilidades que incumplen la política: el merge se bloquea |
+| 2 | Error de ejecución (incluido un modelo alterado o sin huella): el merge se bloquea preventivamente |
 
 ## Reporte JSON
 
@@ -83,7 +87,8 @@ definida en [`esquema-reporte.json`](esquema-reporte.json) (JSON Schema 2020-12)
   del Pull Request (`GITHUB_EVENT_PATH`); fuera de Actions, de git: `pull_request` queda en `null` y
   `rama_destino` es la rama de `--base` (`null` si `--base` es un commit y no una rama).
 - **Decisión:** `resultado_general` (`APROBADO`, `RECHAZADO` o `ERROR`, igual que el código de salida 0, 1 o 2),
-  `politica` y `total_hallazgos`. Con `ERROR`, el reporte trae además `error` con el motivo.
+  `politica`, `total_hallazgos` y `hallazgos_bloqueantes` (cada hallazgo indica además si es `bloqueante`).
+  Con `ERROR`, el reporte trae además `error` con el motivo.
 - **Hallazgos:** `microservicio`, `archivo`, `linea`, `categoria` (la principal entre OWASP Top 10:2025 y
   API Security Top 10:2023, o «pendiente de revisión»), `severidad`, `descripcion`, `confianza`,
   `recomendacion`, más las listas completas `owasp_top10` y `owasp_api`, la CWE y la evidencia.
@@ -91,6 +96,12 @@ definida en [`esquema-reporte.json`](esquema-reporte.json) (JSON Schema 2020-12)
   aparecen aunque estén en 0).
 
 ## Verificar la integridad del modelo
+
+El motor compara el SHA256 del modelo con `vulnminer.joblib.sha256` **antes** de cargarlo (joblib usa pickle, que
+puede ejecutar código al deserializar), y carga exactamente los bytes que verificó. Termina con código 2 sin
+cargarlo si falta el archivo («no tiene huella registrada»), si no contiene un SHA256 («no es un SHA256 válido») o
+si no coincide («modelo alterado»). `ModeloVulnminer.guardar` escribe la huella junto al modelo al reentrenarlo.
+Para comprobarlo a mano:
 
 ```bash
 cd security/vulnminer/modelos

@@ -1,8 +1,8 @@
 """Pruebas de humo: el motor incorporado carga el modelo y clasifica como en el Laboratorio 1."""
 
-import hashlib
-
-from conftest import CARPETA_SECURITY, ejecutar_vulnminer
+from conftest import ejecutar_vulnminer
+from vulnminer.analizador import RUTA_MODELO
+from vulnminer.modelo import leer_modelo_verificado
 
 CATEGORIAS_VALIDAS_PREFIJOS = ("A0", "A10", "API")
 
@@ -21,12 +21,7 @@ def test_info_muestra_el_modelo_entrenado():
 
 
 def test_huella_del_modelo_coincide_con_la_registrada():
-    carpeta = CARPETA_SECURITY / "vulnminer" / "modelos"
-    esperada = (carpeta / "vulnminer.joblib.sha256").read_text(encoding="utf-8").split()[0]
-
-    actual = hashlib.sha256((carpeta / "vulnminer.joblib").read_bytes()).hexdigest()
-
-    assert actual == esperada
+    leer_modelo_verificado(RUTA_MODELO)  # lanza ErrorVulnminer si no coincide
 
 
 def test_proyecto_vulnerable_reporta_inyeccion_y_deserializacion(escanear):

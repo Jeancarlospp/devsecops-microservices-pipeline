@@ -294,6 +294,8 @@ def control_vulnminer(base: str | None, todos: bool) -> Control:
         "json",
         "--output",
         str(carpeta_reporte),
+        "--fail-on",
+        "cualquiera",
         "-q",
     ]
     sin_commit = bool(git("status", "--porcelain", "--", "services").strip())

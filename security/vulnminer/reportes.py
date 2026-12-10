@@ -29,17 +29,20 @@ def consola(resultado, rutas=(), max_hallazgos=None, detalle=True):
         f"Microservicios identificados: {r['microservicios']}",
         f"Archivos analizados: {r['archivos_analizados']}",
         f"Unidades analizadas: {r['unidades_analizadas']}",
-        f"Hallazgos potenciales: {r['hallazgos']}",
-        "",
     ]
     if r.get("archivos_omitidos"):
-        out.insert(-2, "Archivos omitidos: " + ", ".join(f"{v} ({k})" for k, v in r["archivos_omitidos"].items()))
+        out.append("Archivos omitidos: " + ", ".join(f"{v} ({k})" for k, v in r["archivos_omitidos"].items()))
     if r.get("archivos_no_soportados"):
-        out.insert(
-            -2,
+        out.append(
             "Lenguajes no soportados (no analizados): "
-            + ", ".join(f"{k} {v} archivo(s)" for k, v in r["archivos_no_soportados"].items()),
+            + ", ".join(f"{k} {v} archivo(s)" for k, v in r["archivos_no_soportados"].items())
         )
+    out += [
+        f"Hallazgos potenciales: {r['hallazgos']}",
+        f"Resultado: {resultado['resultado_general']} (política {resultado['politica']}: "
+        f"{resultado['hallazgos_bloqueantes']} hallazgo(s) bloqueante(s))",
+        "",
+    ]
     if not r["archivos_analizados"] and resultado.get("alcance") == "archivos modificados":
         out += ["NOTA: sin cambios analizables (ningún archivo modificado es de un tipo soportado).", ""]
     elif not r["archivos_analizados"]:

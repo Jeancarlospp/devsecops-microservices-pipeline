@@ -8,6 +8,7 @@
 8. Localiza la línea más relevante (oclusión) y reúne la evidencia.
 """
 
+import io
 import time
 from collections import Counter
 from dataclasses import asdict, dataclass, field
@@ -72,13 +73,14 @@ def _categoria_principal(owasp_top10, owasp_api):
 
 
 def cargar_modelo(ruta=None):
-    from .modelo import ModeloVulnminer
+    from .modelo import ModeloVulnminer, leer_modelo_verificado
 
     ruta = Path(ruta) if ruta else RUTA_MODELO
     if not ruta.is_file():
         raise ErrorVulnminer(f"no se encontró el modelo entrenado en {ruta}")
+    datos = leer_modelo_verificado(ruta)
     try:
-        modelo = ModeloVulnminer.cargar(ruta)
+        modelo = ModeloVulnminer.cargar(io.BytesIO(datos))
     except Exception as e:
         raise ErrorVulnminer(f"el modelo {ruta} está dañado o no es compatible ({type(e).__name__})") from e
     if not isinstance(modelo, ModeloVulnminer):

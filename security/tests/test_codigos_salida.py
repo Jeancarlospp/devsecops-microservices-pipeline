@@ -3,6 +3,7 @@
 import pytest
 from conftest import FIXTURES, ejecutar_vulnminer
 from vulnminer import analizador, cli
+from vulnminer.modelo import registrar_huella
 
 EXITO, VULNERABILIDADES, ERROR_EJECUCION = 0, 1, 2
 
@@ -29,8 +30,10 @@ def test_proyecto_con_hallazgos_termina_con_1(escanear):
 
 @pytest.fixture
 def modelo_danado(tmp_path):
+    """Archivo con huella válida que no es un modelo: llega hasta la carga y falla ahí."""
     ruta = tmp_path / "danado.joblib"
     ruta.write_bytes(b"esto no es un modelo serializado")
+    registrar_huella(ruta)
     return ruta
 
 
