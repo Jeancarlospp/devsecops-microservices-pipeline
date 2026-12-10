@@ -1,5 +1,8 @@
-"""Fixtures compartidas: configuración de prueba y cliente HTTP."""
+"""Fixtures compartidas: configuración de prueba, cliente HTTP y tokens."""
 
+import time
+
+import jwt
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -9,6 +12,20 @@ from app.main import crear_app
 from app.repositorio import DatosProducto, ProductosRepositorio
 
 SECRETO_DE_PRUEBA = "secreto-de-prueba-con-mas-de-32-caracteres"
+
+
+def claims_de(rol="cliente", sub="1", **cambios) -> dict:
+    """Claims válidos de auth (15 minutos) con los cambios indicados."""
+    return {"sub": sub, "email": "ana@correo.com", "rol": rol, "exp": int(time.time()) + 900, **cambios}
+
+
+def firmar_token(claims: dict | None = None, secreto: str = SECRETO_DE_PRUEBA, algoritmo: str = "HS256") -> str:
+    return jwt.encode(claims_de() if claims is None else claims, secreto, algorithm=algoritmo)
+
+
+def bearer(rol="cliente", sub="1") -> dict[str, str]:
+    """Cabecera Authorization con un token válido del rol indicado."""
+    return {"Authorization": f"Bearer {firmar_token(claims_de(rol, sub))}"}
 
 
 @pytest.fixture
