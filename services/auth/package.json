@@ -23,12 +23,18 @@
     "@nestjs/common": "11.2.12",
     "@nestjs/core": "11.2.12",
     "@nestjs/platform-express": "11.2.12",
+    "bcrypt": "6.0.0",
+    "better-sqlite3": "12.11.1",
+    "class-transformer": "0.5.1",
+    "class-validator": "0.15.1",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
     "@nestjs/testing": "11.2.12",
+    "@types/bcrypt": "6.0.0",
+    "@types/better-sqlite3": "7.6.13",
     "@types/jest": "30.0.0",
     "@types/node": "22.20.8",
     "@types/supertest": "7.2.1",
@@ -42,6 +48,8 @@
     "typescript-eslint": "8.75.0"
   },
   "allowScripts": {
-    "@parcel/watcher": false
+    "@parcel/watcher": false,
+    "bcrypt@6.0.0": true,
+    "better-sqlite3@12.11.1": true
   }
 }

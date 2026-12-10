@@ -1,4 +1,5 @@
 import { DynamicModule, Module } from '@nestjs/common';
+import { AuthModule } from './auth/auth.module';
 import { CONFIGURACION, Configuracion } from './configuracion';
 import { SaludControlador } from './salud.controlador';
 
@@ -8,6 +9,7 @@ export class AppModule {
     return {
       module: AppModule,
       global: true,
+      imports: [AuthModule],
       controllers: [SaludControlador],
       providers: [{ provide: CONFIGURACION, useValue: configuracion }],
       exports: [CONFIGURACION],
