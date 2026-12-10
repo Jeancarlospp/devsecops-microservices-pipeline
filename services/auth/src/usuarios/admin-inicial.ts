@@ -1,5 +1,5 @@
 import { Inject, Injectable, OnApplicationBootstrap } from '@nestjs/common';
-import { CONFIGURACION, Configuracion } from '../configuracion';
+import { CONFIGURACION, Configuracion, ErrorConfiguracion } from '../configuracion';
 import { UsuariosServicio } from './usuarios.servicio';
 
 /** Crea el administrador de ADMIN_EMAIL y ADMIN_PASSWORD antes de aceptar peticiones. */
@@ -10,10 +10,10 @@ export class AdminInicial implements OnApplicationBootstrap {
     @Inject(CONFIGURACION) private readonly configuracion: Configuracion,
   ) {}
 
-  onApplicationBootstrap(): Promise<void> {
-    return this.usuarios.asegurarAdmin(
-      this.configuracion.adminEmail,
-      this.configuracion.adminPassword,
-    );
+  async onApplicationBootstrap(): Promise<void> {
+    const { adminEmail, adminPassword } = this.configuracion;
+    if (!(await this.usuarios.asegurarAdmin(adminEmail, adminPassword))) {
+      throw new ErrorConfiguracion(['ADMIN_EMAIL ya está registrado como cliente']);
+    }
   }
 }

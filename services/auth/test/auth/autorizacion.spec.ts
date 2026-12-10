@@ -1,18 +1,14 @@
 import { Controller, Get, INestApplication, UseGuards } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
-import request from 'supertest';
-import { AppModule } from '../../src/app.module';
 import { AuthModule } from '../../src/auth/auth.module';
 import { GuardaJwt, GuardaRoles, Roles } from '../../src/auth/guardas';
-import { configurarApp } from '../../src/configurar-app';
-import { configuracionDePrueba, firmarToken } from '../utilidades';
+import { configuracionDePrueba, crearApp, firmarToken, obtener } from '../utilidades';
 
 /** auth no tiene endpoints solo para admin: este controlador de prueba ejercita las guardas. */
 @Controller('prueba')
 @UseGuards(GuardaJwt, GuardaRoles)
 class ControladorDePrueba {
   @Get('solo-admin')
-  @Roles('admin')
+  @Roles(['admin'])
   soloAdmin() {
     return { ok: true };
   }
@@ -27,18 +23,13 @@ describe('Autorización por rol (GuardaRoles)', () => {
   let app: INestApplication;
   const tokenDe = (rol: string) =>
     `Bearer ${firmarToken({ sub: '1', email: 'x@correo.com', rol })}`;
-  const pedir = (ruta: string, autorizacion?: string) => {
-    const peticion = request(app.getHttpServer()).get(ruta);
-    return autorizacion ? peticion.set('Authorization', autorizacion) : peticion;
-  };
+  const pedir = (ruta: string, autorizacion?: string) => obtener(app, ruta, autorizacion);
 
   beforeAll(async () => {
-    const modulo = await Test.createTestingModule({
-      imports: [AppModule.con(configuracionDePrueba()), AuthModule],
+    app = await crearApp(configuracionDePrueba(), {
+      imports: [AuthModule],
       controllers: [ControladorDePrueba],
-    }).compile();
-    app = configurarApp(modulo.createNestApplication({ logger: ['error'] }));
-    await app.init();
+    });
   });
 
   afterAll(async () => {

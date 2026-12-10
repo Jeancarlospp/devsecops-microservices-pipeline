@@ -1,6 +1,6 @@
 import { JwtService } from '@nestjs/jwt';
 import { DURACION_TOKEN_SEGUNDOS, TokensServicio } from '../../src/auth/tokens.servicio';
-import { firmarToken, SECRETO_DE_PRUEBA } from '../utilidades';
+import { firmarToken, jwtDePrueba, SECRETO_DE_PRUEBA } from '../utilidades';
 
 describe('TokensServicio.emitir', () => {
   const jwt = new JwtService({
@@ -34,7 +34,7 @@ describe('TokensServicio.emitir', () => {
 });
 
 describe('TokensServicio.verificar', () => {
-  const servicio = new TokensServicio(new JwtService({ secret: SECRETO_DE_PRUEBA }));
+  const servicio = new TokensServicio(jwtDePrueba);
   const claims = { sub: '7', email: 'ana@correo.com', rol: 'admin' };
 
   it('devuelve el usuario con el id como número', () => {

@@ -95,3 +95,35 @@ describe('UsuariosServicio.validarCredenciales', () => {
     expect(comparar.mock.calls[0][1] as string).toMatch(/^\$2[aby]\$12\$/);
   });
 });
+
+describe('UsuariosServicio.asegurarAdmin', () => {
+  let repositorio: RepositorioEnMemoria;
+  let servicio: UsuariosServicio;
+
+  beforeEach(() => {
+    repositorio = new RepositorioEnMemoria();
+    servicio = new UsuariosServicio(repositorio as unknown as UsuariosRepositorio);
+  });
+
+  it('crea el admin si no existe', async () => {
+    await expect(servicio.asegurarAdmin('admin@tienda.local', 'clave-de-admin')).resolves.toBe(
+      true,
+    );
+    expect(repositorio.usuarios).toMatchObject([{ email: 'admin@tienda.local', rol: 'admin' }]);
+  });
+
+  it('no toca un admin existente', async () => {
+    await servicio.asegurarAdmin('admin@tienda.local', 'clave-de-admin');
+    const { hashPassword } = repositorio.usuarios[0];
+    await expect(servicio.asegurarAdmin('admin@tienda.local', 'otra-clave')).resolves.toBe(true);
+    expect(repositorio.usuarios).toHaveLength(1);
+    expect(repositorio.usuarios[0].hashPassword).toBe(hashPassword);
+  });
+
+  it('devuelve false si el correo es de un cliente', async () => {
+    await servicio.registrar('jefe@tienda.local', 'una-clave-segura');
+    await expect(servicio.asegurarAdmin('jefe@tienda.local', 'clave-de-admin')).resolves.toBe(
+      false,
+    );
+  });
+});

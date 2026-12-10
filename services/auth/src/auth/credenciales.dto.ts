@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsByteLength, IsEmail, IsString, Length, MaxLength } from 'class-validator';
+import { IsByteLength, IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
 import { MAXIMO_BYTES_BCRYPT, normalizarEmail } from '../usuarios/usuario';
 
 export class CredencialesDto {
@@ -9,7 +9,7 @@ export class CredencialesDto {
   email!: string;
 
   @IsString()
-  @Length(8, 72)
+  @MinLength(8)
   @IsByteLength(1, MAXIMO_BYTES_BCRYPT)
   password!: string;
 }

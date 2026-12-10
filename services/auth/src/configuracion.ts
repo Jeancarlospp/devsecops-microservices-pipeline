@@ -11,7 +11,12 @@ export interface Configuracion {
 
 export const CONFIGURACION = Symbol('CONFIGURACION');
 
-export class ErrorConfiguracion extends Error {}
+/** Enumera los problemas del entorno sin incluir los valores de las variables. */
+export class ErrorConfiguracion extends Error {
+  constructor(problemas: string[]) {
+    super(`El servicio auth no puede arrancar:\n- ${problemas.join('\n- ')}`);
+  }
+}
 
 const PUERTO_POR_DEFECTO = 3001;
 const LONGITUD_MINIMA_SECRETO = 32;
@@ -57,7 +62,7 @@ export function cargarConfiguracion(entorno: NodeJS.ProcessEnv): Configuracion {
   const puerto = leerPuerto(entorno.PORT, errores);
   const admin = leerAdmin(entorno, errores);
   if (errores.length > 0) {
-    throw new ErrorConfiguracion(`El servicio auth no puede arrancar:\n- ${errores.join('\n- ')}`);
+    throw new ErrorConfiguracion(errores);
   }
   return { puerto, jwtSecret, rutaBaseDatos: entorno.DB_PATH || ':memory:', ...admin };
 }

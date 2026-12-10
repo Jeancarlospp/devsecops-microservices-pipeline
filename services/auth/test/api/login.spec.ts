@@ -1,7 +1,6 @@
 import { INestApplication } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import request from 'supertest';
-import { crearApp, SECRETO_DE_PRUEBA } from '../utilidades';
+import { CLIENTE_DE_PRUEBA, crearApp, jwtDePrueba } from '../utilidades';
 
 describe('POST /auth/login', () => {
   let app: INestApplication;
@@ -9,10 +8,7 @@ describe('POST /auth/login', () => {
 
   beforeAll(async () => {
     app = await crearApp();
-    await request(app.getHttpServer())
-      .post('/auth/registro')
-      .send({ email: 'ana@correo.com', password: 'una-clave-segura' })
-      .expect(201);
+    await request(app.getHttpServer()).post('/auth/registro').send(CLIENTE_DE_PRUEBA).expect(201);
   });
 
   afterAll(async () => {
@@ -20,16 +16,14 @@ describe('POST /auth/login', () => {
   });
 
   it('responde 200 con un JWT válido de 15 minutos', async () => {
-    const respuesta = await login({ email: 'ana@correo.com', password: 'una-clave-segura' });
+    const respuesta = await login(CLIENTE_DE_PRUEBA);
     expect(respuesta.status).toBe(200);
     expect(respuesta.body).toEqual({
       access_token: expect.any(String),
       token_type: 'Bearer',
       expires_in: 900,
     });
-    const claims = new JwtService({ secret: SECRETO_DE_PRUEBA }).verify(
-      respuesta.body.access_token,
-    );
+    const claims = jwtDePrueba.verify(respuesta.body.access_token);
     expect(claims).toMatchObject({
       sub: expect.stringMatching(/^[1-9]\d*$/),
       email: 'ana@correo.com',
@@ -38,12 +32,12 @@ describe('POST /auth/login', () => {
   });
 
   it('acepta el correo con otras mayúsculas', async () => {
-    await login({ email: 'ANA@correo.com', password: 'una-clave-segura' }).expect(200);
+    await login({ ...CLIENTE_DE_PRUEBA, email: 'ANA@correo.com' }).expect(200);
   });
 
   it('responde 401 con el mismo mensaje si la contraseña no coincide o el correo no existe', async () => {
     const malaClave = await login({ email: 'ana@correo.com', password: 'clave-equivocada' });
-    const sinUsuario = await login({ email: 'nadie@correo.com', password: 'una-clave-segura' });
+    const sinUsuario = await login({ ...CLIENTE_DE_PRUEBA, email: 'nadie@correo.com' });
     expect(malaClave.status).toBe(401);
     expect(sinUsuario.status).toBe(401);
     expect(malaClave.body).toEqual(sinUsuario.body);

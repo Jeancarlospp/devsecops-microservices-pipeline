@@ -1,17 +1,14 @@
 import { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import request from 'supertest';
-import { crearApp, firmarToken } from '../utilidades';
+import { CLIENTE_DE_PRUEBA, crearApp, firmarToken, obtener } from '../utilidades';
 
 const base64url = (objeto: object) => Buffer.from(JSON.stringify(objeto)).toString('base64url');
 const enUnMinuto = () => Math.floor(Date.now() / 1000) + 60;
 
 describe('GET /auth/perfil (autenticación con JWT)', () => {
   let app: INestApplication;
-  const perfil = (autorizacion?: string) => {
-    const peticion = request(app.getHttpServer()).get('/auth/perfil');
-    return autorizacion === undefined ? peticion : peticion.set('Authorization', autorizacion);
-  };
+  const perfil = (autorizacion?: string) => obtener(app, '/auth/perfil', autorizacion);
 
   beforeAll(async () => {
     app = await crearApp();
@@ -31,7 +28,7 @@ describe('GET /auth/perfil (autenticación con JWT)', () => {
 
   it('acepta el token emitido por el propio login', async () => {
     const servidor = app.getHttpServer();
-    const credenciales = { email: 'luis@correo.com', password: 'una-clave-segura' };
+    const credenciales = { ...CLIENTE_DE_PRUEBA, email: 'luis@correo.com' };
     await request(servidor).post('/auth/registro').send(credenciales).expect(201);
     const { body } = await request(servidor).post('/auth/login').send(credenciales).expect(200);
     const respuesta = await perfil(`Bearer ${body.access_token}`).expect(200);

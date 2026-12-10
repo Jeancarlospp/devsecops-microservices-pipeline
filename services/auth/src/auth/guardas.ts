@@ -4,7 +4,6 @@ import {
   ExecutionContext,
   ForbiddenException,
   Injectable,
-  SetMetadata,
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -17,7 +16,6 @@ interface PeticionAutenticada {
 }
 
 const CABECERA_BEARER = /^Bearer (\S+)$/;
-const CLAVE_ROLES = 'roles';
 
 const peticionDe = (contexto: ExecutionContext): PeticionAutenticada =>
   contexto.switchToHttp().getRequest<PeticionAutenticada>();
@@ -40,7 +38,7 @@ export class GuardaJwt implements CanActivate {
 }
 
 /** Restringe un endpoint a ciertos roles. Se usa después de GuardaJwt. */
-export const Roles = (...roles: Rol[]) => SetMetadata(CLAVE_ROLES, roles);
+export const Roles = Reflector.createDecorator<Rol[]>();
 
 /** Responde 403 si el rol del token no está entre los permitidos por @Roles. */
 @Injectable()
@@ -48,7 +46,7 @@ export class GuardaRoles implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
 
   canActivate(contexto: ExecutionContext): boolean {
-    const permitidos = this.reflector.getAllAndOverride<Rol[] | undefined>(CLAVE_ROLES, [
+    const permitidos = this.reflector.getAllAndOverride(Roles, [
       contexto.getHandler(),
       contexto.getClass(),
     ]);
