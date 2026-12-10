@@ -1,0 +1,47 @@
+{
+  "name": "auth",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Microservicio de usuarios, login y emisión de JWT",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "jest",
+    "test:unit": "jest test/unit",
+    "test:integration": "jest test/integration",
+    "test:api": "jest test/api",
+    "test:auth": "jest test/auth"
+  },
+  "dependencies": {
+    "@nestjs/common": "11.2.12",
+    "@nestjs/core": "11.2.12",
+    "@nestjs/platform-express": "11.2.12",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@nestjs/testing": "11.2.12",
+    "@types/jest": "30.0.0",
+    "@types/node": "22.20.8",
+    "@types/supertest": "7.2.1",
+    "eslint": "9.39.5",
+    "eslint-config-prettier": "10.2.0",
+    "jest": "30.5.2",
+    "prettier": "3.10.2",
+    "supertest": "7.3.2",
+    "ts-jest": "29.4.15",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.75.0"
+  },
+  "allowScripts": {
+    "@parcel/watcher": false
+  }
+}
