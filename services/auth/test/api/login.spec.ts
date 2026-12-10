@@ -30,7 +30,11 @@ describe('POST /auth/login', () => {
     const claims = new JwtService({ secret: SECRETO_DE_PRUEBA }).verify(
       respuesta.body.access_token,
     );
-    expect(claims).toMatchObject({ sub: '1', email: 'ana@correo.com', rol: 'cliente' });
+    expect(claims).toMatchObject({
+      sub: expect.stringMatching(/^[1-9]\d*$/),
+      email: 'ana@correo.com',
+      rol: 'cliente',
+    });
   });
 
   it('acepta el correo con otras mayúsculas', async () => {

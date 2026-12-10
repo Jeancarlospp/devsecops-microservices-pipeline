@@ -1,6 +1,7 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { randomBytes } from 'node:crypto';
+import { ErrorConfiguracion } from '../configuracion';
 import { aPublico, Rol, UsuarioPublico } from './usuario';
 import { UsuariosRepositorio } from './usuarios.repositorio';
 
@@ -26,5 +27,18 @@ export class UsuariosServicio {
     const usuario = this.repositorio.buscarPorEmail(email);
     const coincide = await bcrypt.compare(password, usuario?.hashPassword ?? this.hashDeRelleno);
     return usuario && coincide ? aPublico(usuario) : undefined;
+  }
+
+  /** Crea el admin la primera vez; si ya existe no lo modifica (cambiar ADMIN_PASSWORD luego no cambia la clave). */
+  async asegurarAdmin(email: string, password: string): Promise<void> {
+    const existente = this.repositorio.buscarPorEmail(email);
+    if (existente?.rol === 'cliente') {
+      throw new ErrorConfiguracion(
+        'El servicio auth no puede arrancar:\n- ADMIN_EMAIL ya está registrado como cliente',
+      );
+    }
+    if (!existente) {
+      await this.registrar(email, password, 'admin');
+    }
   }
 }

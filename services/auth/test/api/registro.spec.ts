@@ -20,7 +20,11 @@ describe('POST /auth/registro', () => {
   it('responde 201 con id, email y rol cliente, sin la contraseña ni su hash', async () => {
     const respuesta = await registrar({ email: 'ana@correo.com', password: 'una-clave-segura' });
     expect(respuesta.status).toBe(201);
-    expect(respuesta.body).toEqual({ id: 1, email: 'ana@correo.com', rol: 'cliente' });
+    expect(respuesta.body).toEqual({
+      id: expect.any(Number),
+      email: 'ana@correo.com',
+      rol: 'cliente',
+    });
     expect(JSON.stringify(respuesta.body)).not.toMatch(/clave|hash|\$2b\$/);
   });
 

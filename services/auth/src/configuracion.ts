@@ -1,7 +1,12 @@
+import { isEmail } from 'class-validator';
+import { MAXIMO_BYTES_BCRYPT, normalizarEmail } from './usuarios/usuario';
+
 export interface Configuracion {
   puerto: number;
   jwtSecret: string;
   rutaBaseDatos: string;
+  adminEmail: string;
+  adminPassword: string;
 }
 
 export const CONFIGURACION = Symbol('CONFIGURACION');
@@ -10,6 +15,7 @@ export class ErrorConfiguracion extends Error {}
 
 const PUERTO_POR_DEFECTO = 3001;
 const LONGITUD_MINIMA_SECRETO = 32;
+const LONGITUD_MINIMA_ADMIN = 12;
 
 function leerPuerto(valor: string | undefined, errores: string[]): number {
   if (!valor) {
@@ -22,6 +28,23 @@ function leerPuerto(valor: string | undefined, errores: string[]): number {
   return puerto;
 }
 
+function leerAdmin(entorno: NodeJS.ProcessEnv, errores: string[]) {
+  const adminEmail = normalizarEmail(entorno.ADMIN_EMAIL ?? '');
+  const adminPassword = entorno.ADMIN_PASSWORD ?? '';
+  if (!isEmail(adminEmail)) {
+    errores.push('ADMIN_EMAIL es obligatoria y debe ser un correo válido');
+  }
+  if (
+    adminPassword.length < LONGITUD_MINIMA_ADMIN ||
+    Buffer.byteLength(adminPassword) > MAXIMO_BYTES_BCRYPT
+  ) {
+    errores.push(
+      `ADMIN_PASSWORD es obligatoria y debe tener entre ${LONGITUD_MINIMA_ADMIN} y ${MAXIMO_BYTES_BCRYPT} caracteres`,
+    );
+  }
+  return { adminEmail, adminPassword };
+}
+
 /** Valida las variables de entorno; nunca incluye sus valores en el mensaje de error. */
 export function cargarConfiguracion(entorno: NodeJS.ProcessEnv): Configuracion {
   const errores: string[] = [];
@@ -32,8 +55,9 @@ export function cargarConfiguracion(entorno: NodeJS.ProcessEnv): Configuracion {
     );
   }
   const puerto = leerPuerto(entorno.PORT, errores);
+  const admin = leerAdmin(entorno, errores);
   if (errores.length > 0) {
     throw new ErrorConfiguracion(`El servicio auth no puede arrancar:\n- ${errores.join('\n- ')}`);
   }
-  return { puerto, jwtSecret, rutaBaseDatos: entorno.DB_PATH || ':memory:' };
+  return { puerto, jwtSecret, rutaBaseDatos: entorno.DB_PATH || ':memory:', ...admin };
 }

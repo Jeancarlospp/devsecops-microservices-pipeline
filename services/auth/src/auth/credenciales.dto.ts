@@ -1,9 +1,6 @@
 import { Transform } from 'class-transformer';
 import { IsByteLength, IsEmail, IsString, Length, MaxLength } from 'class-validator';
-import { normalizarEmail } from '../usuarios/usuario';
-
-/** bcrypt solo usa los primeros 72 bytes; una contraseña más larga se rechaza en lugar de truncarse. */
-const MAXIMO_BYTES_BCRYPT = 72;
+import { MAXIMO_BYTES_BCRYPT, normalizarEmail } from '../usuarios/usuario';
 
 export class CredencialesDto {
   @Transform(({ value }) => (typeof value === 'string' ? normalizarEmail(value) : value))

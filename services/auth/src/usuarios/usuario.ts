@@ -1,3 +1,6 @@
+/** bcrypt solo usa los primeros 72 bytes: una contraseña más larga se rechaza en lugar de truncarse. */
+export const MAXIMO_BYTES_BCRYPT = 72;
+
 export const ROLES = ['admin', 'cliente'] as const;
 export type Rol = (typeof ROLES)[number];
 
