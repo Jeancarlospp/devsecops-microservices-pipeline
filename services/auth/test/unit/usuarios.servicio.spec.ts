@@ -4,6 +4,12 @@ import { Rol, Usuario } from '../../src/usuarios/usuario';
 import { UsuariosRepositorio } from '../../src/usuarios/usuarios.repositorio';
 import { UsuariosServicio } from '../../src/usuarios/usuarios.servicio';
 
+// bcrypt real, pero con compare espiable (el módulo exporta propiedades no configurables).
+jest.mock('bcrypt', () => {
+  const real = jest.requireActual<typeof import('bcrypt')>('bcrypt');
+  return { ...real, compare: jest.fn(real.compare) };
+});
+
 class RepositorioEnMemoria {
   readonly usuarios: Usuario[] = [];
 
@@ -53,5 +59,39 @@ describe('UsuariosServicio.registrar', () => {
     await expect(servicio.registrar('ana@correo.com', 'otra-clave-segura')).rejects.toThrow(
       ConflictException,
     );
+  });
+});
+
+describe('UsuariosServicio.validarCredenciales', () => {
+  let servicio: UsuariosServicio;
+
+  beforeAll(async () => {
+    servicio = new UsuariosServicio(new RepositorioEnMemoria() as unknown as UsuariosRepositorio);
+    await servicio.registrar('ana@correo.com', 'una-clave-segura');
+  });
+
+  beforeEach(() => {
+    jest.mocked(bcrypt.compare).mockClear();
+  });
+
+  it('devuelve el usuario público si la contraseña coincide', async () => {
+    await expect(
+      servicio.validarCredenciales('ana@correo.com', 'una-clave-segura'),
+    ).resolves.toEqual({ id: 1, email: 'ana@correo.com', rol: 'cliente' });
+  });
+
+  it('devuelve undefined si la contraseña no coincide', async () => {
+    await expect(
+      servicio.validarCredenciales('ana@correo.com', 'clave-equivocada'),
+    ).resolves.toBeUndefined();
+  });
+
+  it('compara igualmente con bcrypt si el correo no existe (sin diferencia de tiempo)', async () => {
+    const comparar = jest.mocked(bcrypt.compare);
+    await expect(
+      servicio.validarCredenciales('nadie@correo.com', 'una-clave-segura'),
+    ).resolves.toBeUndefined();
+    expect(comparar).toHaveBeenCalledTimes(1);
+    expect(comparar.mock.calls[0][1] as string).toMatch(/^\$2[aby]\$12\$/);
   });
 });
