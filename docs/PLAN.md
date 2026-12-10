@@ -29,7 +29,7 @@
 | T1.2 | Códigos de salida 0 / 1 / 2 | Jeancarlo | T1.1 | ✅ |
 | T1.3 | Modo diff (`--base`) | Jeancarlo | T1.2 | ✅ |
 | T1.4 | Reporte JSON completo | Jeancarlo | T1.3 | ✅ |
-| T1.5 | Política de bloqueo e integridad del modelo | Jeancarlo | T1.4 | ⬜ |
+| T1.5 | Política de bloqueo e integridad del modelo | Jeancarlo | T1.4 | ✅ |
 | T2.0 | Estructura de servicios, contrato de API y docker-compose | Alexander | F0 | ⬜ |
 | T2.1 | Microservicio `auth` (NestJS) | Jeancarlo | T2.0 | ⬜ |
 | T2.2 | Microservicio `productos` (FastAPI) | Alexander | T2.0 | ⬜ |
@@ -257,7 +257,25 @@ Comunicación: HTTP/JSON con JWT. El secreto compartido `JWT_SECRET` viene del e
     `POST /productos/{id}/reservar` (cliente autenticado, valida stock), `GET /health`.
   - `pedidos`: `POST /pedidos` (cliente; consulta y reserva en `productos` con el token del usuario),
     `GET /pedidos` (solo los propios; admin ve todos), `GET /pedidos/{id}` (dueño o admin → evita BOLA), `GET /health`.
-- **Criterios:** contrato revisado y aprobado por Jeancarlo antes de que empiecen T2.1–T2.3; `docker compose config` válido.
+- **Decisiones (acordadas por el equipo y aprobadas por Jeancarlo al iniciar la tarea)**
+  - **JWT:** HS256 firmado con `JWT_SECRET`, compartido por los tres servicios; claims `sub` (id del usuario),
+    `email`, `rol` (`admin` | `cliente`) y `exp`; expiración de 15 minutos.
+  - **Registro:** siempre crea un `cliente`; un `rol` enviado en el cuerpo se ignora (nadie se registra como admin).
+    El admin inicial se crea desde `ADMIN_EMAIL` y `ADMIN_PASSWORD`.
+  - **Pedidos de un solo producto:** `POST /pedidos {producto_id, cantidad}`. Con varios productos habría que deshacer
+    reservas entre servicios si una falla, una complejidad que el enunciado no pide.
+  - **Reserva:** `POST /productos/{id}/reservar {cantidad}` → 200 con el stock restante, 404 si el producto no
+    existe, 409 si no hay stock suficiente.
+  - **BOLA:** un pedido de otro usuario responde **404** (no se revela que existe).
+  - **Errores:** el contrato garantiza los códigos de estado (400, 401, 403, 404, 409); el cuerpo usa el formato del
+    framework, nunca con trazas internas.
+  - **Comunicación:** auth 3001, productos 8000, pedidos 3002; `pedidos` llama a `productos` en `PRODUCTOS_URL`
+    reenviando el token del usuario.
+  - **Secretos en compose:** sin valores por defecto. La configuración se valida con
+    `docker compose --env-file .env.example config`; para levantar los servicios cada integrante crea su `.env`
+    local a partir de `.env.example` con secretos propios.
+- **Criterios:** contrato revisado y aprobado por Jeancarlo antes de que empiecen T2.1–T2.3;
+  `docker compose --env-file .env.example config` válido.
 
 ### T2.1 · Microservicio `auth` (NestJS / TypeScript) — Jeancarlo
 
@@ -274,7 +292,8 @@ Comunicación: HTTP/JSON con JWT. El secreto compartido `JWT_SECRET` viene del e
   7. `chore(auth): agrega Dockerfile y healthcheck`
 - **Pruebas:** unitarias del servicio de usuarios y del JWT; API (registro, login y perfil con supertest);
   auth (sin token → 401, token inválido o expirado → 401, rol insuficiente → 403).
-- **Criterios:** vulnminer con 0 hallazgos sobre `services/auth`; ninguna contraseña ni secreto en logs ni respuestas.
+- **Criterios:** vulnminer con 0 hallazgos sobre `services/auth`; ninguna contraseña ni secreto en logs ni respuestas;
+  el servicio no arranca si falta `JWT_SECRET` o tiene menos de 32 caracteres (ni si falta otra variable obligatoria) y lo indica con un mensaje claro.
 
 ### T2.2 · Microservicio `productos` (FastAPI / Python) — Alexander
 
@@ -289,7 +308,7 @@ Comunicación: HTTP/JSON con JWT. El secreto compartido `JWT_SECRET` viene del e
   6. `chore(productos): agrega Dockerfile y healthcheck`
 - **Pruebas:** unitarias (repositorio y reglas de stock); API (CRUD y reserva); auth (401 sin token, 403 para un
   cliente que intenta crear o borrar).
-- **Criterios:** validación con Pydantic en todas las entradas; vulnminer con 0 hallazgos.
+- **Criterios:** validación con Pydantic en todas las entradas; vulnminer con 0 hallazgos; el servicio no arranca si falta `JWT_SECRET` o tiene menos de 32 caracteres (ni si falta otra variable obligatoria) y lo indica con un mensaje claro.
 
 ### T2.3 · Microservicio `pedidos` (Express / JavaScript) — Josue
 
@@ -305,7 +324,7 @@ Comunicación: HTTP/JSON con JWT. El secreto compartido `JWT_SECRET` viene del e
   7. `chore(pedidos): agrega Dockerfile y healthcheck`
 - **Pruebas:** unitarias (cálculo del pedido); integración (cliente de `productos` simulado con nock: éxito,
   sin stock, servicio caído); API; auth (401, 403 y **BOLA**: un cliente no puede ver el pedido de otro → 403 o 404).
-- **Criterios:** vulnminer con 0 hallazgos.
+- **Criterios:** vulnminer con 0 hallazgos; el servicio no arranca si falta `JWT_SECRET` o tiene menos de 32 caracteres (ni si falta otra variable obligatoria) y lo indica con un mensaje claro.
 
 ### T2.4 · Pruebas funcionales y de integración entre servicios — Alexander
 
