@@ -7,6 +7,7 @@ import {
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import { UsuarioPublico } from '../usuarios/usuario';
 import { UsuariosServicio } from '../usuarios/usuarios.servicio';
 import { CredencialesDto } from './credenciales.dto';
@@ -21,11 +22,13 @@ export class AuthControlador {
   ) {}
 
   @Post('registro')
+  @UseGuards(ThrottlerGuard)
   registrar(@Body() { email, password }: CredencialesDto): Promise<UsuarioPublico> {
     return this.usuarios.registrar(email, password);
   }
 
   @Post('login')
+  @UseGuards(ThrottlerGuard)
   @HttpCode(200)
   async login(@Body() { email, password }: CredencialesDto): Promise<TokenEmitido> {
     const usuario = await this.usuarios.validarCredenciales(email, password);
