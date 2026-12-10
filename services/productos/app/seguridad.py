@@ -9,7 +9,6 @@ from fastapi import Depends, Header, HTTPException, Request
 
 ALGORITMO_JWT = "HS256"
 ROLES = ("admin", "cliente")
-CLAIMS_OBLIGATORIOS = ["exp", "sub", "email", "rol"]
 MAXIMO_ID = 2**53 - 1  # el mismo límite que usa auth (entero seguro de JavaScript)
 
 # El esquema de autenticación HTTP no distingue mayúsculas (RFC 9110).
@@ -27,14 +26,14 @@ class Usuario:
 def verificar_token(token: str, secreto: str) -> Usuario | None:
     """Usuario del token, o None si fallan la firma, el algoritmo, la expiración o los claims."""
     try:
-        # PyJWT solo comprueba exp si existe: "require" lo vuelve obligatorio junto con los demás claims.
-        claims = jwt.decode(token, secreto, algorithms=[ALGORITMO_JWT], options={"require": CLAIMS_OBLIGATORIOS})
+        claims = jwt.decode(token, secreto, algorithms=[ALGORITMO_JWT])
     except jwt.PyJWTError:
         return None
-    sub, email, rol = claims["sub"], claims["email"], claims["rol"]
-    if not (isinstance(sub, str) and _ID_EN_TEXTO.fullmatch(sub) and int(sub) <= MAXIMO_ID):
+    # PyJWT solo comprueba exp si existe; aquí se exige junto con los demás claims (igual que en auth).
+    sub, email, rol = claims.get("sub"), claims.get("email"), claims.get("rol")
+    if "exp" not in claims or not isinstance(email, str) or rol not in ROLES:
         return None
-    if not isinstance(email, str) or rol not in ROLES:
+    if not (isinstance(sub, str) and _ID_EN_TEXTO.fullmatch(sub) and int(sub) <= MAXIMO_ID):
         return None
     return Usuario(id=int(sub), email=email, rol=rol)
 
