@@ -24,14 +24,14 @@
 
 | ID | Tarea | Responsable | Depende de | Estado |
 |---|---|---|---|---|
-| F0 | Bootstrap del repositorio y configuración de GitHub | Jeancarlo | — | ⬜ |
+| F0 | Bootstrap del repositorio y configuración de GitHub (falta el bot de Telegram y sus secretos) | Jeancarlo | — | ⬜ |
 | T1.1 | Motor vulnminer incorporado al repo | Jeancarlo | F0 | ✅ |
 | T1.2 | Códigos de salida 0 / 1 / 2 | Jeancarlo | T1.1 | ✅ |
 | T1.3 | Modo diff (`--base`) | Jeancarlo | T1.2 | ✅ |
 | T1.4 | Reporte JSON completo | Jeancarlo | T1.3 | ✅ |
 | T1.5 | Política de bloqueo e integridad del modelo | Jeancarlo | T1.4 | ✅ |
 | T2.0 | Estructura de servicios, contrato de API y docker-compose | Alexander | F0 | ✅ |
-| T2.1 | Microservicio `auth` (NestJS) | Jeancarlo | T2.0 | ⬜ |
+| T2.1 | Microservicio `auth` (NestJS) | Jeancarlo | T2.0 | ✅ |
 | T2.2 | Microservicio `productos` (FastAPI) | Alexander | T2.0 | ⬜ |
 | T2.3 | Microservicio `pedidos` (Express) | Josue | T2.0 | ⬜ |
 | T2.4 | Pruebas funcionales y de integración entre servicios (e2e) | Alexander | T2.1, T2.2, T2.3 | ⬜ |
@@ -307,7 +307,8 @@ Comunicación: HTTP/JSON con JWT. El secreto compartido `JWT_SECRET` viene del e
   3. `feat(productos): agrega endpoints de consulta de productos`
   4. `feat(productos): agrega validación de JWT y autorización por rol en escritura`
   5. `feat(productos): agrega CRUD de administración y reserva de stock`
-  6. `chore(productos): agrega Dockerfile y healthcheck`
+  6. `chore(productos): agrega Dockerfile con usuario sin privilegios` (dependencias fijadas con hashes en
+     `requirements.txt`; el healthcheck quedó en `docker-compose.yml` desde T2.0).
 - **Pruebas:** unitarias (repositorio y reglas de stock); API (CRUD y reserva); auth (401 sin token, 403 para un
   cliente que intenta crear o borrar).
 - **Criterios:** validación con Pydantic en todas las entradas; vulnminer con 0 hallazgos; el servicio no arranca si falta `JWT_SECRET` o tiene menos de 32 caracteres (ni si falta otra variable obligatoria) y lo indica con un mensaje claro.
