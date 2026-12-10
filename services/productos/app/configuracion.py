@@ -24,7 +24,7 @@ class Configuracion:
 def _leer_puerto(valor: str | None, problemas: list[str]) -> int:
     if not valor:
         return PUERTO_POR_DEFECTO
-    if not valor.isdigit() or not 1 <= int(valor) <= 65535:
+    if not (valor.isascii() and valor.isdigit()) or not 1 <= int(valor) <= 65535:
         problemas.append("PORT debe ser un número entero entre 1 y 65535")
         return PUERTO_POR_DEFECTO
     return int(valor)

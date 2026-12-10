@@ -33,3 +33,8 @@ def test_el_mensaje_no_incluye_valores():
         cargar_configuracion({"JWT_SECRET": "valor-secreto-corto"})
     assert "valor-secreto-corto" not in str(error.value)
     assert str(error.value).startswith("El servicio productos no puede arrancar:")
+
+
+def test_port_con_digitos_no_ascii_da_un_mensaje_claro():
+    with pytest.raises(ErrorConfiguracion, match="PORT"):
+        cargar_configuracion({"JWT_SECRET": SECRETO_DE_PRUEBA, "PORT": "²"})

@@ -52,6 +52,12 @@ def test_borra(repositorio):
         repositorio.borrar(1)
 
 
+def test_no_reutiliza_el_id_de_un_producto_borrado(repositorio):
+    repositorio.crear(TECLADO)
+    repositorio.borrar(1)
+    assert repositorio.crear(TECLADO).id == 2
+
+
 def test_reserva_descuenta_y_devuelve_el_restante(repositorio):
     repositorio.crear(TECLADO)
     assert repositorio.reservar(1, 2) == 10

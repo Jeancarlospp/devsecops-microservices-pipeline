@@ -16,7 +16,8 @@ def _solo_numero(valor: object) -> object:
     return valor
 
 
-Precio = Annotated[Decimal, BeforeValidator(_solo_numero), Field(gt=0, max_digits=10, decimal_places=2)]
+# Máximo 99 999 999.99; decimal_places va sin max_digits para que el error diga "demasiados decimales".
+Precio = Annotated[Decimal, BeforeValidator(_solo_numero), Field(gt=0, lt=100_000_000, decimal_places=2)]
 
 
 class ProductoEntrada(BaseModel):

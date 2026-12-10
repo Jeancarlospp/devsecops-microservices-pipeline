@@ -19,6 +19,12 @@ def test_conserva_el_precio_exacto(cliente, precio):
     assert respuesta.json()["precio"] == precio
 
 
+def test_demasiados_decimales_se_informa_como_tal(cliente):
+    respuesta = cliente.post("/productos", json={**TECLADO, "precio": 0.1 + 0.2}, headers=ADMIN)
+    assert respuesta.status_code == 400
+    assert "decimal" in respuesta.json()["detail"][0]["error"]
+
+
 def test_reemplaza_un_producto(cliente, crear_producto):
     producto_id = crear_producto()
     nuevo = {"nombre": "Teclado 2", "descripcion": "", "precio": 50, "stock": 0}

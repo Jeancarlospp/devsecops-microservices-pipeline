@@ -17,6 +17,8 @@ class Producto(Base):
     __table_args__ = (
         CheckConstraint("precio_centavos > 0", name="precio_positivo"),
         CheckConstraint("stock >= 0", name="stock_no_negativo"),
+        # AUTOINCREMENT: el id de un producto borrado no se reutiliza (los pedidos guardan producto_id).
+        {"sqlite_autoincrement": True},
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

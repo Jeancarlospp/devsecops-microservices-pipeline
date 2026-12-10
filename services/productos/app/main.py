@@ -3,7 +3,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
@@ -27,6 +27,22 @@ async def _stock_insuficiente(_peticion: Request, _error: StockInsuficiente) -> 
     return JSONResponse(status_code=409, content={"detail": "Stock insuficiente"})
 
 
+# Equivalente a helmet en auth (AGENTS.md, sección 8), ajustado a una API que solo devuelve JSON.
+CABECERAS_DE_SEGURIDAD = {
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+}
+
+
+async def _agregar_cabeceras(peticion: Request, siguiente) -> Response:
+    respuesta = await siguiente(peticion)
+    respuesta.headers.update(CABECERAS_DE_SEGURIDAD)
+    return respuesta
+
+
 @asynccontextmanager
 async def _ciclo_de_vida(app: FastAPI) -> AsyncIterator[None]:
     app.state.motor = crear_motor(app.state.configuracion.ruta_base_datos)
@@ -41,6 +57,7 @@ def crear_app(configuracion: Configuracion) -> FastAPI:
     app.add_exception_handler(RequestValidationError, _entrada_invalida)
     app.add_exception_handler(ProductoNoEncontrado, _no_encontrado)
     app.add_exception_handler(StockInsuficiente, _stock_insuficiente)
+    app.middleware("http")(_agregar_cabeceras)
     app.include_router(rutas)
 
     @app.get("/health")

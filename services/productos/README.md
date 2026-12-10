@@ -61,4 +61,6 @@ tests/
 - JWT solo HS256 con `exp`, `sub`, `email` y `rol` obligatorios; el esquema `Bearer` no distingue mayúsculas.
 - Entradas con Pydantic estricto: campos extra, tipos incorrectos o valores fuera de rango → `400`, sin devolver los
   valores recibidos. Sin `/docs` ni `/openapi.json` en ejecución.
+- Cabeceras de seguridad en todas las respuestas (equivalentes a helmet en `auth`); ids sin reutilizar
+  (`AUTOINCREMENT`), así un pedido nunca apunta a otro producto tras un borrado.
 - La imagen corre como usuario sin privilegios y no envía la cabecera `server` de uvicorn.

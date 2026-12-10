@@ -13,7 +13,7 @@ MAXIMO_ID = 2**53 - 1  # el mismo límite que usa auth (entero seguro de JavaScr
 
 # El esquema de autenticación HTTP no distingue mayúsculas (RFC 9110).
 _CABECERA_BEARER = re.compile(r"Bearer\s+(\S+)", re.IGNORECASE)
-_ID_EN_TEXTO = re.compile(r"[1-9]\d*")
+_ID_EN_TEXTO = re.compile(r"[1-9][0-9]*")  # solo dígitos ASCII, como en auth
 
 
 @dataclass(frozen=True)
@@ -30,8 +30,8 @@ def verificar_token(token: str, secreto: str) -> Usuario | None:
     except jwt.PyJWTError:
         return None
     # PyJWT solo comprueba exp si existe; aquí se exige junto con los demás claims (igual que en auth).
-    sub, email, rol = claims.get("sub"), claims.get("email"), claims.get("rol")
-    if "exp" not in claims or not isinstance(email, str) or rol not in ROLES:
+    sub, email, rol, exp = claims.get("sub"), claims.get("email"), claims.get("rol"), claims.get("exp")
+    if not isinstance(exp, int | float) or isinstance(exp, bool) or not isinstance(email, str) or rol not in ROLES:
         return None
     if not (isinstance(sub, str) and _ID_EN_TEXTO.fullmatch(sub) and int(sub) <= MAXIMO_ID):
         return None

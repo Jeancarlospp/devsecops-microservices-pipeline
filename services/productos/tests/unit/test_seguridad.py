@@ -50,6 +50,8 @@ def test_token_valido_devuelve_el_usuario_con_id_numerico():
         pytest.param(firmar_token(claims_de(sub="1\n")), id="sub con salto de línea"),
         pytest.param(firmar_token(claims_de(sub=str(2**53))), id="sub mayor que el entero seguro"),
         pytest.param(firmar_token(claims_de(email=1)), id="email no es texto"),
+        pytest.param(firmar_token(claims_de(exp="9999999999")), id="exp como texto"),
+        pytest.param(firmar_token(claims_de(sub="1٣")), id="sub con dígitos no ASCII"),
     ],
 )
 def test_token_invalido_devuelve_none(token):
