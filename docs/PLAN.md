@@ -335,7 +335,8 @@ Comunicación: HTTP/JSON con JWT. El secreto compartido `JWT_SECRET` viene del e
   2. `test(repo): agrega el flujo funcional registro, login, compra y consulta de pedidos`
   3. `test(repo): agrega pruebas de autorización entre servicios (token ajeno, rol incorrecto)`
 - **Ubicación:** `tests/e2e/` (pytest + httpx) y `scripts/e2e.py` (levanta compose, ejecuta y baja).
-- **Criterios:** `python scripts/e2e.py` en 0 en Linux y Windows.
+- **Criterios:** `python scripts/e2e.py` en 0 en Linux y Windows; el script genera un `.env` temporal con secretos
+  aleatorios y termina con `docker compose down -v` (ver `docs/API.md`, sección 6).
 
 ---
 

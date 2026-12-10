@@ -1,0 +1,88 @@
+# Orquestación local de los microservicios de la tienda (contrato en docs/API.md).
+#
+#   Validar:   docker compose --env-file .env.example config
+#   Levantar:  cp .env.example .env   (y reemplaza los valores de ejemplo)
+#              docker compose up --build
+#
+# Los secretos no tienen valores por defecto: salen siempre del .env local, que nunca se sube al repositorio.
+name: tienda
+
+x-endurecimiento: &endurecimiento
+  # Reintenta un fallo pasajero, pero un error de configuración (p. ej. sin JWT_SECRET) no queda en bucle.
+  restart: on-failure:3
+  read_only: true
+  tmpfs:
+    - /tmp
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+# Healthcheck contra GET /health sin curl (las imágenes solo traen node o python).
+x-salud-node: &salud-node
+  interval: 10s
+  timeout: 3s
+  retries: 5
+  start_period: 15s
+x-salud-python: &salud-python
+  interval: 10s
+  timeout: 3s
+  retries: 5
+  start_period: 15s
+
+services:
+  auth:
+    <<: *endurecimiento
+    build: ./services/auth
+    environment:
+      PORT: "3001"
+      JWT_SECRET: ${JWT_SECRET}
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      DB_PATH: /app/data/auth.db
+    ports:
+      - "127.0.0.1:3001:3001"
+    volumes:
+      - auth-datos:/app/data
+    healthcheck:
+      <<: *salud-node
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+
+  productos:
+    <<: *endurecimiento
+    build: ./services/productos
+    environment:
+      PORT: "8000"
+      JWT_SECRET: ${JWT_SECRET}
+      DB_PATH: /app/data/productos.db
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - productos-datos:/app/data
+    healthcheck:
+      <<: *salud-python
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+
+  pedidos:
+    <<: *endurecimiento
+    build: ./services/pedidos
+    environment:
+      PORT: "3002"
+      JWT_SECRET: ${JWT_SECRET}
+      PRODUCTOS_URL: http://productos:8000
+      DB_PATH: /app/data/pedidos.db
+    ports:
+      - "127.0.0.1:3002:3002"
+    volumes:
+      - pedidos-datos:/app/data
+    healthcheck:
+      <<: *salud-node
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+    depends_on:
+      productos:
+        condition: service_healthy
+
+volumes:
+  auth-datos:
+  productos-datos:
+  pedidos-datos:
