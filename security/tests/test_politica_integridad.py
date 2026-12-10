@@ -114,5 +114,28 @@ def test_un_modelo_alterado_nunca_se_deserializa(modelo_falso, monkeypatch):
         analizador.cargar_modelo(modelo_falso)
 
 
+def test_acepta_una_huella_guardada_con_bom_desde_windows(modelo_falso):
+    archivo_huella = modelo_falso.with_name("modelo.joblib.sha256")
+    archivo_huella.write_text(archivo_huella.read_text(encoding="utf-8"), encoding="utf-8-sig")
+
+    assert analizador.leer_modelo_verificado(modelo_falso) == b"contenido original"
+
+
+def test_guardar_un_modelo_registra_su_huella(tmp_path):
+    ruta = tmp_path / "reentrenado.joblib"
+
+    ModeloVulnminer.guardar({"modelo": "de prueba"}, ruta)
+
+    assert analizador.leer_modelo_verificado(ruta) == ruta.read_bytes()
+
+
+def test_la_consola_muestra_el_resultado_y_la_politica(escaneo):
+    proceso, _ = escaneo("vulnerable")
+
+    assert "Resultado: RECHAZADO (política cualquiera: 2 hallazgo(s) bloqueante(s))" in proceso.stdout
+
+
 def test_el_modelo_del_repositorio_pasa_la_verificacion():
-    analizador.verificar_huella(analizador.RUTA_MODELO)
+    datos = analizador.leer_modelo_verificado(analizador.RUTA_MODELO)
+
+    assert datos == analizador.RUTA_MODELO.read_bytes()

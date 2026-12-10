@@ -17,8 +17,10 @@ Las reglas de análisis estático solo aportan variables y evidencias; la decisi
 categorías las determina el modelo entrenado.
 """
 
+import hashlib
 import json
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import joblib
 import numpy as np
@@ -370,7 +372,11 @@ class ModeloVulnminer:
 
     # ----- persistencia -----
     def guardar(self, ruta):
+        """Guarda el modelo y su huella ``<ruta>.sha256``, que el motor exige antes de cargarlo."""
+        ruta = Path(ruta)
         joblib.dump(self, ruta, compress=3)
+        huella = hashlib.sha256(ruta.read_bytes()).hexdigest()
+        ruta.with_name(ruta.name + ".sha256").write_text(f"{huella}  {ruta.name}\n", encoding="utf-8")
 
     @staticmethod
     def cargar(ruta):

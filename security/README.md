@@ -98,8 +98,9 @@ definida en [`esquema-reporte.json`](esquema-reporte.json) (JSON Schema 2020-12)
 ## Verificar la integridad del modelo
 
 El motor compara el SHA256 del modelo con `vulnminer.joblib.sha256` **antes** de cargarlo (joblib usa pickle, que
-puede ejecutar código al deserializar). Si el archivo falta, la huella no es válida o no coincide, el análisis
-termina con código 2 («modelo alterado») sin cargarlo. Al reentrenar el modelo hay que regenerar su `.sha256`.
+puede ejecutar código al deserializar), y carga exactamente los bytes que verificó. Termina con código 2 sin
+cargarlo si falta el archivo («no tiene huella registrada»), si no contiene un SHA256 («no es un SHA256 válido») o
+si no coincide («modelo alterado»). `ModeloVulnminer.guardar` escribe la huella junto al modelo al reentrenarlo.
 Para comprobarlo a mano:
 
 ```bash

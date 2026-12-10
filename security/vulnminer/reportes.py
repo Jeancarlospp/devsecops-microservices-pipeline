@@ -32,6 +32,12 @@ def consola(resultado, rutas=(), max_hallazgos=None, detalle=True):
         f"Hallazgos potenciales: {r['hallazgos']}",
         "",
     ]
+    if "resultado_general" in resultado:
+        out.insert(
+            -1,
+            f"Resultado: {resultado['resultado_general']} (política {resultado['politica']}: "
+            f"{resultado['hallazgos_bloqueantes']} hallazgo(s) bloqueante(s))",
+        )
     if r.get("archivos_omitidos"):
         out.insert(-2, "Archivos omitidos: " + ", ".join(f"{v} ({k})" for k, v in r["archivos_omitidos"].items()))
     if r.get("archivos_no_soportados"):
