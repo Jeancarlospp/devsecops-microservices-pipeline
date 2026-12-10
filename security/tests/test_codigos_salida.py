@@ -1,10 +1,9 @@
 """Códigos de salida de ``vulnminer scan`` (Tabla 1 del enunciado): 0 exitoso, 1 vulnerabilidades, 2 error."""
 
-import hashlib
-
 import pytest
 from conftest import FIXTURES, ejecutar_vulnminer
 from vulnminer import analizador, cli
+from vulnminer.modelo import registrar_huella
 
 EXITO, VULNERABILIDADES, ERROR_EJECUCION = 0, 1, 2
 
@@ -33,9 +32,8 @@ def test_proyecto_con_hallazgos_termina_con_1(escanear):
 def modelo_danado(tmp_path):
     """Archivo con huella válida que no es un modelo: llega hasta la carga y falla ahí."""
     ruta = tmp_path / "danado.joblib"
-    contenido = b"esto no es un modelo serializado"
-    ruta.write_bytes(contenido)
-    ruta.with_name("danado.joblib.sha256").write_text(f"{hashlib.sha256(contenido).hexdigest()}  danado.joblib\n")
+    ruta.write_bytes(b"esto no es un modelo serializado")
+    registrar_huella(ruta)
     return ruta
 
 

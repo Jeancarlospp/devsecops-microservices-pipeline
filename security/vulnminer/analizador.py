@@ -8,9 +8,7 @@
 8. Localiza la línea más relevante (oclusión) y reúne la evidencia.
 """
 
-import hashlib
 import io
-import re
 import time
 from collections import Counter
 from dataclasses import asdict, dataclass, field
@@ -74,29 +72,8 @@ def _categoria_principal(owasp_top10, owasp_api):
     return max([*owasp_top10, *owasp_api], key=lambda c: c["probabilidad"], default=CATEGORIA_PENDIENTE)
 
 
-def leer_modelo_verificado(ruta):
-    """Lee el modelo y comprueba su SHA256 con el de ``<modelo>.sha256`` (formato de ``sha256sum``).
-
-    Devuelve los bytes verificados para cargar exactamente esos: joblib usa pickle y deserializar un archivo
-    alterado puede ejecutar código, así que nunca se vuelve a abrir el archivo después de verificarlo.
-    """
-    archivo_huella = ruta.with_name(ruta.name + ".sha256")
-    if not archivo_huella.is_file():
-        raise ErrorVulnminer(f"el modelo {ruta} no tiene huella registrada ({archivo_huella.name})")
-    try:
-        registrada = archivo_huella.read_text(encoding="utf-8-sig").split()[:1]
-    except UnicodeDecodeError as e:
-        raise ErrorVulnminer(f"{archivo_huella.name} no está en UTF-8; regénerelo en el formato de sha256sum") from e
-    if not registrada or not re.fullmatch(r"[0-9a-fA-F]{64}", registrada[0]):
-        raise ErrorVulnminer(f"la huella registrada en {archivo_huella.name} no es un SHA256 válido")
-    datos = ruta.read_bytes()
-    if hashlib.sha256(datos).hexdigest() != registrada[0].lower():
-        raise ErrorVulnminer(f"modelo alterado: la huella SHA256 de {ruta.name} no coincide con la registrada")
-    return datos
-
-
 def cargar_modelo(ruta=None):
-    from .modelo import ModeloVulnminer
+    from .modelo import ModeloVulnminer, leer_modelo_verificado
 
     ruta = Path(ruta) if ruta else RUTA_MODELO
     if not ruta.is_file():
