@@ -16,13 +16,15 @@ from pathlib import Path
 
 from . import ErrorVulnminer, __version__
 from .integracion import datos_integracion
+from .severidad import NIVELES
 
 EXITO = 0
 VULNERABILIDADES = 1
 ERROR_EJECUCION = 2
 RESULTADO_GENERAL = {EXITO: "APROBADO", VULNERABILIDADES: "RECHAZADO", ERROR_EJECUCION: "ERROR"}
-# Política acordada por el equipo: cualquier hallazgo bloquea el merge (T1.5 la hace configurable con --fail-on).
-POLITICA = "cualquiera"
+# --fail-on: severidad mínima que bloquea el merge. Por defecto (acordado por el equipo) bloquea cualquier hallazgo.
+SEVERIDAD_MINIMA = {"cualquiera": "Baja", "baja": "Baja", "media": "Media", "alta": "Alta", "critica": "Crítica"}
+POLITICA_POR_DEFECTO = "cualquiera"
 
 
 def _lista(valor, validos, nombre):
@@ -43,14 +45,23 @@ def _carpeta_salida(output):
     return salida
 
 
-def _cabecera(raiz, base, codigo, total_hallazgos):
+def _cabecera(raiz, args, codigo, total_hallazgos, hallazgos_bloqueantes):
     """Datos de la integración y decisión del análisis: van al inicio del reporte JSON."""
     return {
-        **datos_integracion(raiz, base),
+        **datos_integracion(raiz, args.base),
         "resultado_general": RESULTADO_GENERAL[codigo],
-        "politica": POLITICA,
+        "politica": args.fail_on,
         "total_hallazgos": total_hallazgos,
+        "hallazgos_bloqueantes": hallazgos_bloqueantes,
     }
+
+
+def _marcar_bloqueantes(hallazgos, politica):
+    """Marca los hallazgos cuya severidad alcanza la mínima de la política y devuelve cuántos son."""
+    minima = NIVELES.index(SEVERIDAD_MINIMA[politica])
+    for hallazgo in hallazgos:
+        hallazgo["bloqueante"] = NIVELES.index(hallazgo["severidad"]) >= minima
+    return sum(h["bloqueante"] for h in hallazgos)
 
 
 def comando_scan(args):
@@ -76,9 +87,11 @@ def comando_scan(args):
     resultado = analizar_proyecto(
         raiz, modelo, estandares, args.threshold, args.include_tests, progreso, solo_archivos=modificados
     )
-    codigo = VULNERABILIDADES if resultado["hallazgos"] else EXITO
+    bloqueantes = _marcar_bloqueantes(resultado["hallazgos"], args.fail_on)
+    codigo = VULNERABILIDADES if bloqueantes else EXITO
+    cabecera = _cabecera(raiz, args, codigo, len(resultado["hallazgos"]), bloqueantes)
     # Mismo orden que el reporte de error: encabezado, integración y decisión, y después el análisis.
-    resultado = {**encabezado(raiz), **_cabecera(raiz, args.base, codigo, len(resultado["hallazgos"])), **resultado}
+    resultado = {**encabezado(raiz), **cabecera, **resultado}
     salida = _carpeta_salida(args.output)
     rutas = []
     if "json" in formatos:
@@ -101,7 +114,7 @@ def _escribir_reporte_de_error(args, detalle):
         from .reportes import encabezado, volcar_json
 
         raiz = Path(args.ruta).resolve()
-        reporte = {**encabezado(raiz), **_cabecera(raiz, args.base, ERROR_EJECUCION, None), "error": detalle}
+        reporte = {**encabezado(raiz), **_cabecera(raiz, args, ERROR_EJECUCION, None, None), "error": detalle}
         volcar_json(reporte, _carpeta_salida(args.output) / "analisis.json")
     except Exception as e:
         # Escribir la evidencia no debe cambiar el resultado: el análisis ya terminó con código 2.
@@ -230,6 +243,12 @@ def main(argv=None):
     s.add_argument("--standards", "--estandares", default="owasp2025,api2023", help="owasp2025,api2023")
     s.add_argument("--format", "--formato", default="json,html", help="json,html")
     s.add_argument("--output", "--salida", default="./reportes", help="carpeta de los reportes")
+    s.add_argument(
+        "--fail-on",
+        choices=list(SEVERIDAD_MINIMA),
+        default=POLITICA_POR_DEFECTO,
+        help="severidad mínima que bloquea el merge (por defecto: cualquiera, todo hallazgo bloquea)",
+    )
     s.add_argument(
         "--base",
         default=None,
