@@ -14,7 +14,7 @@ Registro de usuarios, login y emisión del JWT que usan los demás servicios. Ta
 | `PORT` | no (3001) | Puerto HTTP. |
 | `JWT_SECRET` | sí | Firma HS256 del JWT; mínimo 32 caracteres. |
 | `ADMIN_EMAIL` | sí | Correo del administrador inicial. |
-| `ADMIN_PASSWORD` | sí | Contraseña del administrador inicial (se guarda con bcrypt). |
+| `ADMIN_PASSWORD` | sí | Contraseña del administrador inicial, mínimo 12 caracteres (se guarda con bcrypt). |
 | `DB_PATH` | no | Archivo SQLite; en docker, `/app/data/auth.db`. |
 
 ## Estructura prevista

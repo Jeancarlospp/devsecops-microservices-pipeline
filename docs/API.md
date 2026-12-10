@@ -15,6 +15,7 @@ Las decisiones y su justificación están en `docs/PLAN.md` (T2.0).
 - Cuerpos en JSON (`Content-Type: application/json`), texto en UTF-8. Fechas en ISO 8601 (UTC).
 - Los identificadores son enteros positivos. Los precios son números con 2 decimales.
 - Cada servicio expone `GET /health` → `200 {"estado": "ok"}`, sin autenticación (lo usan docker y el pipeline).
+- Un `{id}` en la ruta que no sea un entero positivo → `400` (en todos los servicios).
 - Sin CORS: no hay frontend, solo comunicación entre servicios y clientes HTTP.
 
 ### 1.1 JWT
@@ -32,7 +33,9 @@ Las decisiones y su justificación están en `docs/PLAN.md` (T2.0).
   | `exp` | número | expiración (Unix); el token dura **15 minutos** |
 
 - Se envía en la cabecera `Authorization: Bearer <token>`. Un token ausente, mal formado, con firma inválida,
-  expirado o con un `rol` desconocido → **401**.
+  expirado, sin alguno de los claims obligatorios (`exp` incluido: se exige explícitamente, porque las librerías
+  aceptan por defecto tokens sin expiración), con `sub` que no sea un entero en texto o con un `rol` desconocido
+  → **401**.
 
 ### 1.2 Roles
 
@@ -41,7 +44,8 @@ Las decisiones y su justificación están en `docs/PLAN.md` (T2.0).
 | `cliente` | `POST /auth/registro` | ver el catálogo, reservar stock, crear y ver **sus** pedidos |
 | `admin` | se crea al arrancar `auth` desde `ADMIN_EMAIL` y `ADMIN_PASSWORD` | administrar productos y ver todos los pedidos |
 
-El registro **siempre** crea un `cliente`; si el cuerpo trae `rol`, se ignora.
+El registro **siempre** crea un `cliente`; si el cuerpo trae `rol`, se ignora. `auth` no arranca si
+`ADMIN_PASSWORD` falta o tiene menos de 12 caracteres.
 
 ### 1.3 Códigos de respuesta y errores
 
@@ -53,8 +57,9 @@ El registro **siempre** crea un `cliente`; si el cuerpo trae `rol`, se ignora.
 | 403 | Token válido pero rol sin permiso para la operación. |
 | 404 | Recurso inexistente **o de otro usuario** (pedidos: así no se revela que existe). |
 | 409 | Conflicto de negocio: correo ya registrado, stock insuficiente. |
-| 429 | Demasiados intentos (límite de peticiones en `auth`). |
-| 503 | `pedidos` no pudo comunicarse con `productos`. |
+| 429 | Más de 20 peticiones por minuto desde la misma IP a `POST /auth/login` o `POST /auth/registro`. |
+| 500 | Error interno inesperado (sin detalles en la respuesta; se registra en el log del servicio). |
+| 503 | `pedidos` no pudo completar la operación con `productos` (ver `POST /pedidos`). |
 
 El contrato garantiza los **códigos**; el cuerpo de un error usa el formato de cada framework y nunca incluye trazas,
 consultas SQL, rutas internas ni secretos.
@@ -79,6 +84,8 @@ consultas SQL, rutas internas ni secretos.
 
 - `200` → `{ "access_token": "<jwt>", "token_type": "Bearer", "expires_in": 900 }`
 - `401` con el mismo mensaje si el correo no existe o la contraseña no coincide · `429` demasiados intentos.
+- Si el correo no existe, se compara igualmente contra un hash bcrypt de relleno: el tiempo de respuesta no revela
+  qué correos están registrados.
 
 ### `GET /auth/perfil` — requiere token
 
@@ -106,11 +113,11 @@ Producto:
 | `POST /productos` | `admin` | `201` producto creado · `400` · `401` · `403` |
 | `PUT /productos/{id}` | `admin` | `200` producto actualizado (reemplazo completo) · `400` · `401` · `403` · `404` |
 | `DELETE /productos/{id}` | `admin` | `204` · `401` · `403` · `404` |
-| `POST /productos/{id}/reservar` | usuario autenticado | ver abajo |
+| `POST /productos/{id}/reservar` | `cliente` | ver abajo |
 
 `POST`/`PUT` reciben `nombre`, `descripcion`, `precio` y `stock`; se rechazan otros campos (por ejemplo `id`).
 
-### `POST /productos/{id}/reservar` — requiere token
+### `POST /productos/{id}/reservar` — requiere token de `cliente`
 
 ```json
 { "cantidad": 2 }
@@ -119,7 +126,8 @@ Producto:
 - `cantidad`: entero de 1 a 100.
 - Descuenta el stock de forma atómica (dos reservas simultáneas nunca dejan stock negativo).
 - `200` → `{ "producto_id": 3, "cantidad_reservada": 2, "stock_restante": 10 }`
-- `400` · `401` · `404` producto inexistente · `409` stock insuficiente (el stock no cambia).
+- `400` · `401` · `403` si el rol es `admin` · `404` producto inexistente · `409` stock insuficiente (el stock no
+  cambia).
 
 ## 4. `pedidos` (puerto 3002)
 
@@ -140,13 +148,13 @@ Pedido:
 
 - `usuario_id` sale del claim `sub` del token, **nunca** del cuerpo.
 - `precio_unitario` sale de `productos` al momento de crear el pedido; `total = precio_unitario × cantidad`
-  redondeado a 2 decimales.
+  redondeado a 2 decimales. El pedido guarda esos datos, así que sigue igual aunque luego el producto cambie o se borre.
 
 | Método y ruta | Quién | Respuesta |
 |---|---|---|
 | `POST /pedidos` | `cliente` | ver abajo |
-| `GET /pedidos` | `cliente` o `admin` | `200` lista: el cliente ve solo los suyos; el admin, todos |
-| `GET /pedidos/{id}` | dueño o `admin` | `200` pedido · `401` · `404` si no existe **o es de otro cliente** |
+| `GET /pedidos` | `cliente` o `admin` | `200` lista: el cliente ve solo los suyos; el admin, todos · `401` |
+| `GET /pedidos/{id}` | dueño o `admin` | `200` pedido · `400` id inválido · `401` · `404` si no existe **o es de otro cliente** |
 
 ### `POST /pedidos` — requiere token de `cliente`
 
@@ -156,12 +164,19 @@ Pedido:
 
 - `cantidad`: entero de 1 a 100. Un pedido contiene **un solo producto**.
 - Flujo:
-  1. `GET {PRODUCTOS_URL}/productos/{producto_id}` → precio actual (`404` → responde `404`).
-  2. `POST {PRODUCTOS_URL}/productos/{producto_id}/reservar` con el **mismo token del usuario** (`409` → responde
-     `409`).
+  1. `GET {PRODUCTOS_URL}/productos/{producto_id}` → precio actual.
+  2. `POST {PRODUCTOS_URL}/productos/{producto_id}/reservar` con el **mismo token del usuario**.
   3. Guarda el pedido y responde `201` con el pedido.
-- Si `productos` no responde (caído o tiempo de espera de 5 s) → `503`, sin crear el pedido.
-- `400` · `401` · `403` si el rol es `admin`.
+- Respuesta de `pedidos` según lo que conteste `productos` en los pasos 1 y 2 (en ningún caso se crea el pedido):
+
+  | `productos` responde | `pedidos` responde |
+  |---|---|
+  | `401` (p. ej. el token expiró entre ambas validaciones) | `401` |
+  | `404` (producto inexistente o borrado entre los pasos 1 y 2) | `404` |
+  | `409` en la reserva (stock insuficiente) | `409` |
+  | cualquier otro código, sin respuesta o más de 5 s de espera | `503` |
+
+- Además: `400` entrada inválida · `401` · `403` si el rol es `admin`.
 
 ## 5. Comunicación entre servicios
 
@@ -186,7 +201,20 @@ sequenceDiagram
 - En docker compose, `pedidos` llega a `productos` por `PRODUCTOS_URL=http://productos:8000`.
 - Ningún servicio confía en datos de identidad que no vengan de un JWT válido.
 
-## 6. Limitaciones conocidas
+## 6. Entorno de ejecución
+
+- Cada servicio valida su entorno al arrancar (`JWT_SECRET` de 32 caracteres o más; en `auth`, además,
+  `ADMIN_EMAIL` y `ADMIN_PASSWORD` de 12 caracteres o más; en `pedidos`, `PRODUCTOS_URL`) y no arranca si falta algo.
+- `docker-compose.yml` define el healthcheck de los tres servicios contra `GET /health` y no reinicia un servicio más
+  de 3 veces si falla al arrancar.
+- Las pruebas e2e (T2.4) no usan el `.env` de nadie: `scripts/e2e.py` genera un `.env` temporal con secretos
+  aleatorios, levanta el entorno con `docker compose --env-file <temporal> up`, ejecuta las pruebas y al terminar
+  ejecuta `docker compose down -v`, de modo que cada ejecución empieza con bases vacías.
+
+## 7. Limitaciones conocidas
+
+- El registro responde `409` si el correo ya existe, lo que permite saber si un correo está registrado. Se acepta:
+  el enunciado no exige ocultarlo y el límite de 20 peticiones por minuto dificulta recorrer listas de correos.
 
 - Un cliente autenticado puede llamar a `reservar` directamente sin crear un pedido. Se acota con el máximo de
   100 unidades por reserva; cerrarlo exigiría credenciales propias entre servicios, fuera del alcance del enunciado.
