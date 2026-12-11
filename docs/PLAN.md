@@ -32,7 +32,7 @@
 | T1.5 | Política de bloqueo e integridad del modelo | Jeancarlo | T1.4 | ✅ |
 | T2.0 | Estructura de servicios, contrato de API y docker-compose | Alexander | F0 | ✅ |
 | T2.1 | Microservicio `auth` (NestJS) | Jeancarlo | T2.0 | ✅ |
-| T2.2 | Microservicio `productos` (FastAPI) | Alexander | T2.0 | ⬜ |
+| T2.2 | Microservicio `productos` (FastAPI) | Alexander | T2.0 | ✅ |
 | T2.3 | Microservicio `pedidos` (Express) | Josue | T2.0 | ⬜ |
 | T2.4 | Pruebas funcionales y de integración entre servicios (e2e) | Alexander | T2.1, T2.2, T2.3 | ⬜ |
 | T3.1 | Workflow: validación de ramas | Josue | F0 | ⬜ |
