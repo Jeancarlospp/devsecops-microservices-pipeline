@@ -1,0 +1,40 @@
+{
+  "name": "pedidos",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Microservicio de pedidos y reserva de stock",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/main.js",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "jest --runInBand",
+    "test:unit": "jest --runInBand test/unit",
+    "test:integration": "jest --runInBand test/integration",
+    "test:api": "jest --runInBand test/api",
+    "test:auth": "jest --runInBand test/auth"
+  },
+  "dependencies": {
+    "better-sqlite3": "12.11.1",
+    "express": "5.3.0",
+    "helmet": "8.3.1",
+    "jsonwebtoken": "9.0.3"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "eslint": "9.39.5",
+    "eslint-config-prettier": "10.2.0",
+    "globals": "17.15.0",
+    "jest": "30.5.2",
+    "nock": "14.0.17",
+    "prettier": "3.10.2",
+    "supertest": "7.3.2"
+  },
+  "allowScripts": {
+    "better-sqlite3@12.11.1": true
+  }
+}
