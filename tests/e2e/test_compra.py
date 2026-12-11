@@ -73,3 +73,28 @@ def test_rechaza_pedido_invalido_sin_reservar_stock(cliente_http, administrador,
     assert pedido.status_code == 400
     inventario = cliente_http.get(f"{PRODUCTOS_URL}/productos/{producto_id}")
     assert inventario.json()["stock"] == 3
+
+
+def test_stock_insuficiente_responde_409_sin_crear_pedido(cliente_http, administrador, cliente_uno):
+    headers_admin = {"Authorization": f"Bearer {administrador}"}
+    headers_cliente = {"Authorization": f"Bearer {cliente_uno}"}
+    producto = cliente_http.post(
+        f"{PRODUCTOS_URL}/productos",
+        headers=headers_admin,
+        json={"nombre": "Monitor E2E", "descripcion": "Producto de prueba", "precio": 150, "stock": 1},
+    )
+    assert producto.status_code == 201, producto.text
+    producto_id = producto.json()["id"]
+    pedidos_antes = cliente_http.get(f"{PEDIDOS_URL}/pedidos", headers=headers_cliente)
+    assert pedidos_antes.status_code == 200, pedidos_antes.text
+
+    pedido = cliente_http.post(
+        f"{PEDIDOS_URL}/pedidos",
+        headers=headers_cliente,
+        json={"producto_id": producto_id, "cantidad": 2},
+    )
+    assert pedido.status_code == 409
+    assert cliente_http.get(f"{PRODUCTOS_URL}/productos/{producto_id}").json()["stock"] == 1
+    pedidos_despues = cliente_http.get(f"{PEDIDOS_URL}/pedidos", headers=headers_cliente)
+    assert pedidos_despues.status_code == 200, pedidos_despues.text
+    assert pedidos_despues.json() == pedidos_antes.json()
