@@ -40,7 +40,7 @@ No empieces ninguna tarea hasta que `verificar_entorno.py` termine con código 0
 | Microservicio `productos` | `services/productos/` | Python · FastAPI | ✅ T2.2 |
 | Microservicio `pedidos` | `services/pedidos/` | JavaScript · Express | ✅ T2.3 |
 | Pruebas e2e entre servicios | `scripts/e2e.py` | Python · Docker Compose | ✅ T2.4 |
-| Pipeline | `.github/workflows/` | GitHub Actions | ⬜ F3 (T3.1–T3.6) |
+| Pipeline | `.github/workflows/` | GitHub Actions | 🔄 T3.1 (PR en revisión) · ⬜ T3.2–T3.6 |
 | Notificaciones | `scripts/notificar_telegram.py` | Telegram Bot API | ⬜ T3.4 |
 
 El estado oficial de cada tarea (✅ solo cuando su PR está mergeado en `dev`) está en
