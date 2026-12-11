@@ -95,3 +95,35 @@ jobs:
       - name: Pruebas unitarias y de integración de productos
         if: matrix.entorno == 'python'
         run: .venv/bin/python -m pytest tests/unit tests/integration
+      - name: Pruebas de API y autenticación de Node.js
+        if: matrix.entorno == 'node' && (github.base_ref == 'test' || github.base_ref == 'main')
+        run: |
+          npm run test:api
+          npm run test:auth
+      - name: Pruebas de API y autenticación de productos
+        if: matrix.entorno == 'python' && (github.base_ref == 'test' || github.base_ref == 'main')
+        run: .venv/bin/python -m pytest tests/api tests/auth
+
+  e2e:
+    name: Pruebas de extremo a extremo
+    needs: build-pruebas
+    if: github.base_ref == 'test' || github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Preparar Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: services/productos/pyproject.toml
+      - name: Instalar dependencias de las pruebas
+        working-directory: services/productos
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -e '.[dev]'
+      - name: Ejecutar las pruebas con Docker Compose
+        run: python scripts/e2e.py
