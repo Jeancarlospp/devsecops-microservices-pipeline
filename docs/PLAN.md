@@ -24,7 +24,7 @@
 
 | ID | Tarea | Responsable | Depende de | Estado |
 |---|---|---|---|---|
-| F0 | Bootstrap del repositorio y configuración de GitHub (falta el bot de Telegram y sus secretos) | Jeancarlo | — | ⬜ |
+| F0 | Bootstrap del repositorio y configuración de GitHub | Jeancarlo | — | ✅ |
 | T1.1 | Motor vulnminer incorporado al repo | Jeancarlo | F0 | ✅ |
 | T1.2 | Códigos de salida 0 / 1 / 2 | Jeancarlo | T1.1 | ✅ |
 | T1.3 | Modo diff (`--base`) | Jeancarlo | T1.2 | ✅ |
@@ -115,9 +115,9 @@ Como el hook `no-commit-to-branch` ya está activo, se usa `SKIP=no-commit-to-br
       Enforcement **Active**, bypass list **vacía**, objetivo `dev`, `test`, `main`; activar
       **Restrict deletions**, **Block force pushes**, **Require a pull request before merging** (0 aprobaciones por ahora).
       Los *status checks* obligatorios se agregan en T3.6.
-- [ ] Bot de Telegram: crearlo con @BotFather, crear un grupo con los 3 integrantes y el bot, obtener el `chat_id`
+- [x] Bot de Telegram: crearlo con @BotFather, crear un grupo con los 3 integrantes y el bot, obtener el `chat_id`
       con `https://api.telegram.org/bot<TOKEN>/getUpdates`, y en @BotFather aplicar `/setjoingroups` → Disable y `/setprivacy` → Enable.
-- [ ] *Settings → Secrets and variables → Actions*: `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`.
+- [x] *Settings → Secrets and variables → Actions*: `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`.
 
 **Criterios de aceptación**
 
