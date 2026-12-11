@@ -1,6 +1,10 @@
-const request = require('supertest');
-const { crearApp } = require('../../src/app');
+const { servicioDePrueba } = require('../soporte');
 
 test('GET /health responde sin token', async () => {
-  await request(crearApp()).get('/health').expect(200, { estado: 'ok' });
+  const { http, pedidos } = servicioDePrueba();
+  try {
+    await http.get('/health').expect(200, { estado: 'ok' });
+  } finally {
+    pedidos.cerrar();
+  }
 });
