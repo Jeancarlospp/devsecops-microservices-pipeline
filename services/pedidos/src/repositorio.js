@@ -13,12 +13,25 @@ function abrirPedidos(ruta) {
     'INSERT INTO pedidos (usuario_id, producto_id, cantidad, precio_centavos, total_centavos, creado_en) ' +
       'VALUES (@usuarioId, @productoId, @cantidad, @precioCentavos, @totalCentavos, @creadoEn) RETURNING *',
   );
+  const listaCompleta = base.prepare('SELECT * FROM pedidos ORDER BY id');
+  const listaDeUsuario = base.prepare('SELECT * FROM pedidos WHERE usuario_id = ? ORDER BY id');
+  const buscarPorId = base.prepare('SELECT * FROM pedidos WHERE id = ?');
+  const buscarDelUsuario = base.prepare('SELECT * FROM pedidos WHERE id = ? AND usuario_id = ?');
 
   return {
     crear(datos) {
       const totalCentavos = calcularTotal(datos.precioCentavos, datos.cantidad);
       const creadoEn = new Date().toISOString();
       return presentarPedido(insertar.get({ ...datos, totalCentavos, creadoEn }));
+    },
+    listar(usuario) {
+      const filas = usuario.rol === 'admin' ? listaCompleta.all() : listaDeUsuario.all(usuario.id);
+      return filas.map(presentarPedido);
+    },
+    buscar(id, usuario) {
+      const fila =
+        usuario.rol === 'admin' ? buscarPorId.get(id) : buscarDelUsuario.get(id, usuario.id);
+      return fila && presentarPedido(fila);
     },
     cerrar() {
       base.close();

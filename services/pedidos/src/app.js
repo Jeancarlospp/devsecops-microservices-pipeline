@@ -1,6 +1,6 @@
 const express = require('express');
 const { ErrorHttp, manejarError } = require('./error-http');
-const { esId } = require('./identificadores');
+const { esId, idDesdeTexto } = require('./identificadores');
 const { autenticar, exigirCliente } = require('./seguridad');
 
 const LIMITE_CANTIDAD = 100;
@@ -14,6 +14,14 @@ function leerPedido(cuerpo) {
     throw new ErrorHttp(400, 'producto_id y cantidad deben ser enteros válidos');
   }
   return { productoId, cantidad };
+}
+
+function leerId(texto) {
+  const id = idDesdeTexto(texto);
+  if (!id) {
+    throw new ErrorHttp(400, 'El identificador debe ser un entero positivo');
+  }
+  return id;
 }
 
 function crearApp({ jwtSecret, reservar, pedidos }) {
@@ -32,6 +40,17 @@ function crearApp({ jwtSecret, reservar, pedidos }) {
       precioCentavos,
     });
     res.status(201).json(pedido);
+  });
+
+  app.get('/pedidos', protegido, (req, res) => {
+    res.json(pedidos.listar(req.usuario));
+  });
+  app.get('/pedidos/:id', protegido, (req, res) => {
+    const pedido = pedidos.buscar(leerId(req.params.id), req.usuario);
+    if (!pedido) {
+      throw new ErrorHttp(404, 'Pedido no encontrado');
+    }
+    res.json(pedido);
   });
 
   app.use(manejarError);
