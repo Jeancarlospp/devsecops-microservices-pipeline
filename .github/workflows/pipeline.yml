@@ -87,3 +87,11 @@ jobs:
           python -m venv .venv
           .venv/bin/python -m pip install -e '.[dev]'
           .venv/bin/python -m compileall -q app
+      - name: Pruebas unitarias y de integración de Node.js
+        if: matrix.entorno == 'node'
+        run: |
+          npm run test:unit
+          npm run test:integration
+      - name: Pruebas unitarias y de integración de productos
+        if: matrix.entorno == 'python'
+        run: .venv/bin/python -m pytest tests/unit tests/integration
