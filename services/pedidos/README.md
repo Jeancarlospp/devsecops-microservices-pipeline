@@ -1,31 +1,39 @@
 # Microservicio `pedidos`
 
-Pedidos de los clientes. Para crear un pedido consulta el producto y reserva stock en `productos` reenviando el token
-del usuario. Tarea **T2.3** (`docs/PLAN.md`).
+Servicio Express que consulta el precio, reserva stock en `productos` con el JWT del cliente y
+guarda el pedido confirmado en SQLite. El precio se conserva en el pedido aunque cambie en el catálogo.
 
-- **Stack:** JavaScript · Express · jest + supertest + nock · eslint + prettier.
-- **Puerto:** 3002.
-- **Endpoints:** `POST /pedidos` (solo `cliente`), `GET /pedidos`, `GET /pedidos/{id}` (dueño o `admin`),
-  `GET /health` (detalle en [`docs/API.md`](../../docs/API.md#4-pedidos-puerto-3002)).
+| Ruta | Acceso |
+|---|---|
+| `GET /health` | Público. Docker Compose verifica esta ruta. |
+| `POST /pedidos` | Cliente autenticado. Recibe `producto_id` y `cantidad`. |
+| `GET /pedidos` | El cliente lista sus pedidos y el administrador lista todos. |
+| `GET /pedidos/{id}` | Dueño o administrador. Un pedido ajeno responde 404. |
 
-## Variables de entorno
+El [contrato de API](../../docs/API.md#4-pedidos-puerto-3002) define los cuerpos y estados de respuesta.
 
-| Variable | Obligatoria | Uso |
-|---|---|---|
-| `PORT` | no (3002) | Puerto HTTP. |
-| `JWT_SECRET` | sí | Validación HS256 del JWT; mínimo 32 caracteres. |
-| `PRODUCTOS_URL` | sí | URL base de `productos`; en docker, `http://productos:8000`. |
-| `DB_PATH` | no | Archivo SQLite; en docker, `/app/data/pedidos.db`. |
+## Configuración
 
-## Estructura prevista
+| Variable | Uso |
+|---|---|
+| `JWT_SECRET` | Obligatoria. Secreto HS256 compartido con `auth` y `productos`, mínimo 32 caracteres. |
+| `PRODUCTOS_URL` | Obligatoria. URL HTTP(S) de `productos`. Compose usa `http://productos:8000`. |
+| `PORT` | Opcional. Puerto HTTP, 3002 por defecto. |
+| `DB_PATH` | Opcional. SQLite en memoria por defecto. Compose usa `/app/data/pedidos.db` en un volumen. |
 
+## Ejecución y pruebas
+
+Desde la raíz, prepara un `.env` propio a partir de `.env.example` y ejecuta
+`docker compose up --build`. El servicio estará en `http://127.0.0.1:3002`.
+
+Para ejecutar las pruebas locales con Node.js y npm, entra a `services/pedidos/` y ejecuta:
+
+```bash
+npm ci
+npm test
+npm run lint
+npm run format:check
 ```
-src/                 código del servicio
-test/unit/           npm run test:unit
-test/integration/    npm run test:integration (productos simulado con nock)
-test/api/            npm run test:api
-test/auth/           npm run test:auth (incluye BOLA: pedido ajeno → 404)
-Dockerfile
-```
 
-Scripts obligatorios: `lint`, `format:check`, `test`, `test:unit`, `test:integration`, `test:api`, `test:auth`.
+Las suites también se ejecutan por separado con `test:unit`, `test:integration`, `test:api` y
+`test:auth`. Las pruebas HTTP de integración simulan `productos` con nock.

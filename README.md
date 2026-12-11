@@ -37,8 +37,8 @@ No empieces ninguna tarea hasta que `verificar_entorno.py` termine con código 0
 | Motor de análisis (modelo SEMMA) | `security/vulnminer/` | Python · scikit-learn | ✅ F1 (T1.1–T1.5) |
 | Contrato de API y `docker-compose.yml` | `docs/API.md` | Docker Compose | ✅ T2.0 |
 | Microservicio `auth` | `services/auth/` | TypeScript · NestJS | ✅ T2.1 |
-| Microservicio `productos` | `services/productos/` | Python · FastAPI | 🔄 T2.2 (PR en revisión) |
-| Microservicio `pedidos` | `services/pedidos/` | JavaScript · Express | ⬜ T2.3 |
+| Microservicio `productos` | `services/productos/` | Python · FastAPI | ✅ T2.2 |
+| Microservicio `pedidos` | `services/pedidos/` | JavaScript · Express | 🔄 T2.3 (PR en revisión) |
 | Pruebas e2e entre servicios | `scripts/e2e.py` | Python · Docker Compose | ⬜ T2.4 |
 | Pipeline | `.github/workflows/` | GitHub Actions | ⬜ F3 (T3.1–T3.6) |
 | Notificaciones | `scripts/notificar_telegram.py` | Telegram Bot API | ⬜ T3.4 |
