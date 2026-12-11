@@ -25,3 +25,129 @@ jobs:
           python-version: '3.12'
       - name: Validar ramas del PR
         run: python scripts/validar_ramas.py "$GITHUB_EVENT_PATH"
+
+  build-pruebas:
+    name: Build y pruebas (${{ matrix.servicio }})
+    needs: validar-ramas
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - servicio: auth
+            entorno: node
+            modulos-nativos: bcrypt better-sqlite3
+          - servicio: pedidos
+            entorno: node
+            modulos-nativos: better-sqlite3
+          - servicio: productos
+            entorno: python
+    defaults:
+      run:
+        shell: bash
+        working-directory: services/${{ matrix.servicio }}
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Preparar Node.js
+        if: matrix.entorno == 'node'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: services/${{ matrix.servicio }}/package-lock.json
+      - name: Instalar dependencias de Node.js
+        if: matrix.entorno == 'node'
+        env:
+          MODULOS_NATIVOS: ${{ matrix.modulos-nativos }}
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          read -r -a modulos <<< "$MODULOS_NATIVOS"
+          npm rebuild "${modulos[@]}"
+      - name: Compilar auth
+        if: matrix.servicio == 'auth'
+        run: npm run build
+      - name: Verificar la sintaxis de pedidos
+        if: matrix.servicio == 'pedidos'
+        run: |
+          test -f src/main.js
+          find src -type f -name '*.js' -print0 | xargs -0 -r -n 1 node --check
+      - name: Preparar Python
+        if: matrix.entorno == 'python'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: services/productos/pyproject.toml
+      - name: Construir productos en un entorno virtual
+        if: matrix.entorno == 'python'
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -e '.[dev]'
+          .venv/bin/python -m compileall -q app
+      - name: Pruebas unitarias y de integración de Node.js
+        if: matrix.entorno == 'node'
+        run: |
+          npm run test:unit
+          npm run test:integration
+      - name: Pruebas unitarias y de integración de productos
+        if: matrix.entorno == 'python'
+        run: .venv/bin/python -m pytest tests/unit tests/integration
+      - name: Pruebas de API y autenticación de Node.js
+        if: matrix.entorno == 'node' && (github.base_ref == 'test' || github.base_ref == 'main')
+        run: |
+          npm run test:api
+          npm run test:auth
+      - name: Pruebas de API y autenticación de productos
+        if: matrix.entorno == 'python' && (github.base_ref == 'test' || github.base_ref == 'main')
+        run: .venv/bin/python -m pytest tests/api tests/auth
+
+  e2e:
+    name: Pruebas de extremo a extremo
+    needs: build-pruebas
+    if: github.base_ref == 'test' || github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Preparar Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: services/productos/pyproject.toml
+      - name: Instalar dependencias de las pruebas
+        working-directory: services/productos
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -e '.[dev]'
+      - name: Ejecutar las pruebas con Docker Compose
+        run: python scripts/e2e.py
+
+  pruebas-herramientas:
+    name: Pruebas de security y scripts
+    needs: validar-ramas
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Preparar Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            security/requirements.txt
+            security/requirements-dev.txt
+      - name: Instalar dependencias de las pruebas
+        run: |
+          python -m venv security/.venv
+          security/.venv/bin/python -m pip install -r security/requirements-dev.txt
+      - name: Ejecutar las pruebas del motor y los scripts
+        run: security/.venv/bin/python -m pytest -q security/tests tests/scripts
