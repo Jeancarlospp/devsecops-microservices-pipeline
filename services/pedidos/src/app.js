@@ -1,4 +1,5 @@
 const express = require('express');
+const helmet = require('helmet');
 const { ErrorHttp, manejarError } = require('./error-http');
 const { esId, idDesdeTexto } = require('./identificadores');
 const { autenticar, exigirCliente } = require('./seguridad');
@@ -26,10 +27,12 @@ function leerId(texto) {
 
 function crearApp({ jwtSecret, reservar, pedidos }) {
   const app = express();
+  app.disable('x-powered-by');
+  app.use(helmet());
   app.get('/health', (req, res) => res.json({ estado: 'ok' }));
 
   const protegido = autenticar(jwtSecret);
-  const json = express.json();
+  const json = express.json({ limit: '16kb' });
   app.post('/pedidos', protegido, exigirCliente, json, async (req, res) => {
     const { productoId, cantidad } = leerPedido(req.body);
     const precioCentavos = await reservar(productoId, cantidad, req.token);
@@ -53,6 +56,7 @@ function crearApp({ jwtSecret, reservar, pedidos }) {
     res.json(pedido);
   });
 
+  app.use((req, res) => res.status(404).json({ mensaje: 'Ruta no encontrada' }));
   app.use(manejarError);
   return app;
 }
