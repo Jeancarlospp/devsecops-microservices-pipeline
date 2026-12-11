@@ -9,11 +9,14 @@ test('acepta el esquema Bearer sin distinguir mayúsculas y conserva el mismo to
   const token = tokenDe();
   const req = solicitud('bEaReR ' + token);
   const siguiente = jest.fn();
+  const res = { locals: {} };
 
-  middleware(req, {}, siguiente);
+  middleware(req, res, siguiente);
 
-  expect(req.usuario).toEqual({ id: 7, rol: 'cliente' });
-  expect(req.token).toBe(token);
+  expect(res.locals.autenticacion).toEqual({
+    usuario: { id: 7, rol: 'cliente' },
+    credencial: token,
+  });
   expect(siguiente).toHaveBeenCalledTimes(1);
 });
 
@@ -49,9 +52,9 @@ test.each([
 
 test('solo el rol cliente pasa el control de creación', () => {
   const siguiente = jest.fn();
-  exigirCliente({ usuario: { rol: 'cliente' } }, {}, siguiente);
+  exigirCliente({}, { locals: { autenticacion: { usuario: { rol: 'cliente' } } } }, siguiente);
   expect(siguiente).toHaveBeenCalledTimes(1);
-  expect(() => exigirCliente({ usuario: { rol: 'admin' } }, {}, siguiente)).toThrow(
-    expect.objectContaining({ estado: 403 }),
-  );
+  expect(() =>
+    exigirCliente({}, { locals: { autenticacion: { usuario: { rol: 'admin' } } } }, siguiente),
+  ).toThrow(expect.objectContaining({ estado: 403 }));
 });

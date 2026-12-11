@@ -62,6 +62,10 @@ test('devuelve 503 si el precio no es un número válido', async () => {
   expect(api.isDone()).toBe(true);
 });
 
+test('rechaza un identificador inválido antes de realizar la solicitud', async () => {
+  await expect(reservar('3', 2, token)).rejects.toMatchObject({ estado: 400 });
+});
+
 test('agota el tiempo de espera y devuelve 503', async () => {
   const api = nock(origen, cabeceras)
     .get('/productos/3')

@@ -4,12 +4,11 @@ const { idDesdeTexto } = require('./identificadores');
 
 const ALGORITMO = 'HS256';
 const ROLES = ['cliente', 'admin'];
-const CABECERA_BEARER = /^Bearer[ \t]+(\S+)$/i;
 
-function verificar(token, secreto) {
+function verificar(credencial, secreto) {
   let claims;
   try {
-    claims = jwt.verify(token, secreto, { algorithms: [ALGORITMO] });
+    claims = jwt.verify(credencial, secreto, { algorithms: [ALGORITMO] });
   } catch {
     throw new ErrorHttp(401, 'Token inválido o expirado');
   }
@@ -28,19 +27,18 @@ function verificar(token, secreto) {
 
 function autenticar(secreto) {
   return (req, res, next) => {
-    const coincidencia = CABECERA_BEARER.exec(req.get('authorization') ?? '');
-    if (!coincidencia) {
+    const partes = (req.get('authorization') ?? '').split(/[ \t]+/);
+    const [esquema, credencial] = partes;
+    if (partes.length !== 2 || esquema.toLowerCase() !== 'bearer' || !credencial) {
       throw new ErrorHttp(401, 'Se requiere un token Bearer');
     }
-    const [, token] = coincidencia;
-    req.usuario = verificar(token, secreto);
-    req.token = token;
+    res.locals.autenticacion = { usuario: verificar(credencial, secreto), credencial };
     next();
   };
 }
 
 function exigirCliente(req, res, next) {
-  if (req.usuario.rol !== 'cliente') {
+  if (res.locals.autenticacion.usuario.rol !== 'cliente') {
     throw new ErrorHttp(403, 'Solo un cliente puede crear pedidos');
   }
   next();

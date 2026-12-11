@@ -2,21 +2,22 @@ const PUERTO_PREDETERMINADO = 3002;
 const LONGITUD_MINIMA_SECRETO = 32;
 
 function leerUrlProductos(valor) {
+  const error = new Error('PRODUCTOS_URL es obligatoria y debe ser una URL HTTP o HTTPS válida');
+  let direccion;
   try {
-    const url = new URL(valor);
-    if (
-      ['http:', 'https:'].includes(url.protocol) &&
-      !url.username &&
-      !url.password &&
-      !url.search &&
-      !url.hash
-    ) {
-      return url.href;
-    }
+    // Request aplica las mismas restricciones que fetch, incluidas las de credenciales en la URL.
+    direccion = new Request(valor).url;
   } catch {
-    // El mensaje de configuración se genera abajo, sin incluir el valor recibido.
+    throw error;
   }
-  throw new Error('PRODUCTOS_URL es obligatoria y debe ser una URL HTTP o HTTPS válida');
+  if (
+    (!direccion.startsWith('http://') && !direccion.startsWith('https://')) ||
+    direccion.includes('?') ||
+    direccion.includes('#')
+  ) {
+    throw error;
+  }
+  return direccion;
 }
 
 function cargarConfiguracion(entorno) {
