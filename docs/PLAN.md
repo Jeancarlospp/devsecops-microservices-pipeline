@@ -35,7 +35,7 @@
 | T2.2 | Microservicio `productos` (FastAPI) | Alexander | T2.0 | ✅ |
 | T2.3 | Microservicio `pedidos` (Express) | Josue | T2.0 | ✅ |
 | T2.4 | Pruebas funcionales y de integración entre servicios (e2e) | Alexander | T2.1, T2.2, T2.3 | ✅ |
-| T3.1 | Workflow: validación de ramas | Josue | F0 | ⬜ |
+| T3.1 | Workflow: validación de ramas | Josue | F0 | ✅ |
 | T3.2 | Workflow: build y pruebas por etapa | Josue | T3.1, T2.0 | ⬜ |
 | T3.3 | Workflow: análisis con vulnminer y reportes | Jeancarlo | T1.5, T3.1 | ⬜ |
 | T3.4 | Notificaciones por Telegram | Jeancarlo | T3.3 | ⬜ |
