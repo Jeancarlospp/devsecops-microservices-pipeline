@@ -6,6 +6,7 @@ from __future__ import annotations
 import http.client
 import os
 import secrets
+import socket
 import subprocess
 import sys
 import tempfile
@@ -22,6 +23,18 @@ PYTHON_PRUEBAS = (
     / ("python.exe" if os.name == "nt" else "python")
 )
 URLS_SALUD = ((3001, "/health"), (8000, "/health"), (3002, "/health"))
+
+
+def puertos_ocupados() -> list[int]:
+    """Puertos de la tienda ya ocupados; se comprueba antes del build para no esperar minutos a que compose falle."""
+    ocupados = []
+    for puerto, _ruta in URLS_SALUD:
+        try:
+            with socket.create_connection(("127.0.0.1", puerto), timeout=0.5):
+                ocupados.append(puerto)
+        except OSError:
+            pass
+    return ocupados
 
 
 def ejecutar(comando: list[str], entorno: dict[str, str]) -> int:
@@ -64,6 +77,15 @@ def main() -> int:
             "Falta el entorno de pruebas de productos. Créalo con: "
             "uv venv --python 3.12 services/productos/.venv y "
             'uv pip install --python services/productos/.venv -e "services/productos[dev]"',
+            file=sys.stderr,
+        )
+        return 2
+
+    ocupados = puertos_ocupados()
+    if ocupados:
+        print(
+            "Puertos ya en uso en 127.0.0.1: " + ", ".join(map(str, ocupados)) + ". "
+            "Detén el proceso o contenedor que los usa y vuelve a ejecutar las pruebas e2e.",
             file=sys.stderr,
         )
         return 2

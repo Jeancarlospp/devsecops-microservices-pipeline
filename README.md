@@ -38,12 +38,26 @@ No empieces ninguna tarea hasta que `verificar_entorno.py` termine con código 0
 | Contrato de API y `docker-compose.yml` | `docs/API.md` | Docker Compose | ✅ T2.0 |
 | Microservicio `auth` | `services/auth/` | TypeScript · NestJS | ✅ T2.1 |
 | Microservicio `productos` | `services/productos/` | Python · FastAPI | ✅ T2.2 |
-| Microservicio `pedidos` | `services/pedidos/` | JavaScript · Express | 🔄 T2.3 (PR en revisión) |
-| Pruebas e2e entre servicios | `scripts/e2e.py` | Python · Docker Compose | ⬜ T2.4 |
+| Microservicio `pedidos` | `services/pedidos/` | JavaScript · Express | ✅ T2.3 |
+| Pruebas e2e entre servicios | `scripts/e2e.py` | Python · Docker Compose | ✅ T2.4 |
 | Pipeline | `.github/workflows/` | GitHub Actions | ⬜ F3 (T3.1–T3.6) |
 | Notificaciones | `scripts/notificar_telegram.py` | Telegram Bot API | ⬜ T3.4 |
 
 El estado oficial de cada tarea (✅ solo cuando su PR está mergeado en `dev`) está en
 [`docs/PLAN.md`](docs/PLAN.md#resumen-y-estado).
+
+## Pruebas e2e
+
+Levantan los tres microservicios con Docker Compose, prueban el flujo completo (registro, login, compra,
+stock insuficiente y autorización entre servicios) y al terminar eliminan contenedores y datos.
+
+```bash
+uv venv --python 3.12 services/productos/.venv          # solo la primera vez
+uv pip install --python services/productos/.venv -e "services/productos[dev]"
+python3 scripts/e2e.py                                   # Windows: py -3.12 scripts/e2e.py
+```
+
+Requisitos: Docker en ejecución y los puertos 3001, 8000 y 3002 libres en `127.0.0.1` (el script lo
+comprueba antes de empezar). No usa tu `.env`: genera uno temporal con secretos aleatorios.
 
 > La documentación de instalación, configuración y ejecución de la solución se completa en la fase F5 del plan.
