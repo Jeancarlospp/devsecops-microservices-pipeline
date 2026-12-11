@@ -33,8 +33,8 @@
 | T2.0 | Estructura de servicios, contrato de API y docker-compose | Alexander | F0 | ✅ |
 | T2.1 | Microservicio `auth` (NestJS) | Jeancarlo | T2.0 | ✅ |
 | T2.2 | Microservicio `productos` (FastAPI) | Alexander | T2.0 | ✅ |
-| T2.3 | Microservicio `pedidos` (Express) | Josue | T2.0 | ⬜ |
-| T2.4 | Pruebas funcionales y de integración entre servicios (e2e) | Alexander | T2.1, T2.2, T2.3 | ⬜ |
+| T2.3 | Microservicio `pedidos` (Express) | Josue | T2.0 | ✅ |
+| T2.4 | Pruebas funcionales y de integración entre servicios (e2e) | Alexander | T2.1, T2.2, T2.3 | ✅ |
 | T3.1 | Workflow: validación de ramas | Josue | F0 | ⬜ |
 | T3.2 | Workflow: build y pruebas por etapa | Josue | T3.1, T2.0 | ⬜ |
 | T3.3 | Workflow: análisis con vulnminer y reportes | Jeancarlo | T1.5, T3.1 | ⬜ |
@@ -339,7 +339,8 @@ Comunicación: HTTP/JSON con JWT. El secreto compartido `JWT_SECRET` viene del e
   3. `test(repo): agrega pruebas de autorización entre servicios (token ajeno, rol incorrecto)`
 - **Ubicación:** `tests/e2e/` (pytest + httpx) y `scripts/e2e.py` (levanta compose, ejecuta y baja).
 - **Criterios:** `python scripts/e2e.py` en 0 en Linux y Windows; el script genera un `.env` temporal con secretos
-  aleatorios y termina con `docker compose down -v` (ver `docs/API.md`, sección 6).
+  aleatorios y termina con `docker compose down -v` (ver `docs/API.md`, sección 6). Antes de levantar compose
+  comprueba que los puertos 3001, 8000 y 3002 estén libres; si no, sale con 2 y lo indica.
 
 ---
 
