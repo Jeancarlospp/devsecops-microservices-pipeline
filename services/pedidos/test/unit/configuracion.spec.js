@@ -29,3 +29,11 @@ test.each([undefined, 'file:///tmp', 'http://usuario@productos:8000', 'https://p
 test.each(['0', '65536', '1.5', ''])('rechaza un puerto inválido', (PORT) => {
   expect(() => cargarConfiguracion({ ...entorno, PORT })).toThrow('PORT');
 });
+
+test('enumera todos los problemas juntos sin mostrar los valores', () => {
+  const invalido = { JWT_SECRET: 'secreto-corto', PORT: '0', PRODUCTOS_URL: 'ftp://x' };
+  expect(() => cargarConfiguracion(invalido)).toThrow(
+    /no puede arrancar:\n- JWT_SECRET.*\n- PORT.*\n- PRODUCTOS_URL/,
+  );
+  expect(() => cargarConfiguracion(invalido)).not.toThrow('secreto-corto');
+});

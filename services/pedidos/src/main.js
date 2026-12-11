@@ -21,7 +21,7 @@ function arrancar() {
   try {
     configuracion = cargarConfiguracion(process.env);
   } catch (error) {
-    console.error('El servicio pedidos no puede arrancar: ' + error.message);
+    console.error(error.message);
     process.exitCode = 1;
     return;
   }
