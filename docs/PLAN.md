@@ -37,7 +37,7 @@
 | T2.4 | Pruebas funcionales y de integración entre servicios (e2e) | Alexander | T2.1, T2.2, T2.3 | ✅ |
 | T3.1 | Workflow: validación de ramas | Josue | F0 | ✅ |
 | T3.2 | Workflow: build y pruebas por etapa | Josue | T3.1, T2.0 | ✅ |
-| T3.3 | Workflow: análisis con vulnminer y reportes | Jeancarlo | T1.5, T3.1 | ⬜ |
+| T3.3 | Workflow: análisis con vulnminer y reportes | Jeancarlo | T1.5, T3.1 | ✅ |
 | T3.4 | Notificaciones por Telegram | Jeancarlo | T3.3 | ⬜ |
 | T3.5 | Validación final hacia `main` y versión estable | Jeancarlo | T3.2, T3.3 | ⬜ |
 | T3.6 | Rulesets, checks obligatorios y CODEOWNERS activos | Josue | T3.2, T3.3, T3.5 | ⬜ |
@@ -382,6 +382,7 @@ Archivo principal: `.github/workflows/pipeline.yml`, disparado con `pull_request
   | `e2e` (`scripts/e2e.py` con Docker Compose) | omitido | ejecuta |
   | `pruebas-herramientas` (`security/tests` y `tests/scripts`) | ejecuta | ejecuta |
   | `analisis-vulnminer` (T3.3) | ejecuta | ejecuta |
+  | `notificar-telegram` (T3.4) | solo si `analisis-vulnminer` falla | solo si `analisis-vulnminer` falla |
 
   Si `validar-ramas` falla, todos los demás quedan omitidos.
 
@@ -441,6 +442,15 @@ Archivo principal: `.github/workflows/pipeline.yml`, disparado con `pull_request
      (`if: always()` cuando el análisis falla; descarga el artefacto; `continue-on-error: true`).
 - **Criterios:** el mensaje se parece a la Figura 9 del enunciado; con `TELEGRAM_CHAT_ID` inválido el job registra el
   error y el merge sigue bloqueado (E12).
+- **Diseño:** el job `notificar-telegram` depende de `analisis-vulnminer` y se ejecuta solo cuando este falla (código 1
+  o 2, o si el job se cae antes del análisis). El script sale de `dev` como el validador (nunca del PR) y los secretos
+  existen solo en el paso que envía. El mensaje no lleva fragmentos de código, rutas de archivos ni recomendaciones, y
+  escapa el HTML de los datos que controla el autor del PR (ramas, nombres). Un fallo de Telegram queda como
+  `::warning::` sin el token y el script termina en 0; el job además tiene `continue-on-error`. El bloqueo lo marca
+  `analisis-vulnminer`, así que no depende del envío (Figura 8).
+- **Verificado en local:** vulnminer real sobre un PR con SQL concatenado en `pedidos` → código 1 y mensaje con los diez
+  campos (solo `pedidos` como microservicio afectado); envío con un token falso a la API real → `HTTP 401: Unauthorized`
+  registrado sin el token y salida 0; sin secretos → aviso y salida 0.
 
 ### T3.5 · Validación final hacia `main` y versión estable — Jeancarlo
 
