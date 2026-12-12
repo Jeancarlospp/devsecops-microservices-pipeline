@@ -40,8 +40,8 @@ No empieces ninguna tarea hasta que `verificar_entorno.py` termine con código 0
 | Microservicio `productos` | `services/productos/` | Python · FastAPI | ✅ T2.2 |
 | Microservicio `pedidos` | `services/pedidos/` | JavaScript · Express | ✅ T2.3 |
 | Pruebas e2e entre servicios | `scripts/e2e.py` | Python · Docker Compose | ✅ T2.4 |
-| Pipeline | `.github/workflows/` | GitHub Actions | ✅ T3.1–T3.3 · 🔄 T3.4 (PR en revisión) · ⬜ T3.5–T3.6 |
-| Notificaciones | `scripts/notificar_telegram.py` | Telegram Bot API | 🔄 T3.4 (PR en revisión) |
+| Pipeline | `.github/workflows/` | GitHub Actions | ✅ T3.1–T3.4 · 🔄 T3.5 (PR en revisión) · ⬜ T3.6 |
+| Notificaciones | `scripts/notificar_telegram.py` | Telegram Bot API | ✅ T3.4 |
 
 El estado oficial de cada tarea (✅ solo cuando su PR está mergeado en `dev`) está en
 [`docs/PLAN.md`](docs/PLAN.md#resumen-y-estado).
@@ -61,6 +61,12 @@ Si el análisis bloquea el PR, el job `notificar-telegram` avisa al grupo del eq
 4.5 del enunciado (repositorio, desarrollador, commit, PR, ramas, microservicios, cantidad, categorías y severidades,
 estado y enlace al run), sin fragmentos de código. Usa los secretos `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`; si
 Telegram falla, el error queda como advertencia en el log y el merge sigue bloqueado igual.
+
+El job `control-seguridad` reúne el resultado de todos los controles y es el check que exige la protección de ramas:
+falla si alguno falló o se omitió sin corresponder a la rama destino. Hacia `main`, además, el análisis cubre el
+proyecto completo y el job `validacion-final` comprueba que el PR venga de `test`, que las pruebas y el análisis hayan
+pasado, que el modelo coincida con su huella y que las ramas sigan protegidas. Al integrar en `main`, el workflow
+`release.yml` registra la versión estable (etiqueta y release, empezando en `v1.0.0`).
 
 | Base del PR | Pruebas por servicio | Pruebas entre servicios |
 |---|---|---|

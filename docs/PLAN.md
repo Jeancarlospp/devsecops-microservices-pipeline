@@ -38,7 +38,7 @@
 | T3.1 | Workflow: validación de ramas | Josue | F0 | ✅ |
 | T3.2 | Workflow: build y pruebas por etapa | Josue | T3.1, T2.0 | ✅ |
 | T3.3 | Workflow: análisis con vulnminer y reportes | Jeancarlo | T1.5, T3.1 | ✅ |
-| T3.4 | Notificaciones por Telegram | Jeancarlo | T3.3 | ⬜ |
+| T3.4 | Notificaciones por Telegram | Jeancarlo | T3.3 | ✅ |
 | T3.5 | Validación final hacia `main` y versión estable | Jeancarlo | T3.2, T3.3 | ⬜ |
 | T3.6 | Rulesets, checks obligatorios y CODEOWNERS activos | Josue | T3.2, T3.3, T3.5 | ⬜ |
 | F4 | Escenarios E01–E12 con evidencias | Todos | F1, F2, F3 | ⬜ |
@@ -381,10 +381,12 @@ Archivo principal: `.github/workflows/pipeline.yml`, disparado con `pull_request
   | `build-pruebas`: pasos de API y autenticación | pasos omitidos | ejecuta |
   | `e2e` (`scripts/e2e.py` con Docker Compose) | omitido | ejecuta |
   | `pruebas-herramientas` (`security/tests` y `tests/scripts`) | ejecuta | ejecuta |
-  | `analisis-vulnminer` (T3.3) | ejecuta | ejecuta |
+  | `analisis-vulnminer` (T3.3) | ejecuta (cambios del PR) | ejecuta (cambios hacia `test`; proyecto completo hacia `main`) |
+  | `validacion-final` (T3.5) | omitido | solo hacia `main`, si las pruebas y el análisis pasaron |
+  | `control-seguridad` (T3.5) | siempre | siempre |
   | `notificar-telegram` (T3.4) | solo si el análisis bloquea | solo si el análisis bloquea |
 
-  Si `validar-ramas` falla, todos los demás quedan omitidos.
+  Si `validar-ramas` falla, los demás quedan omitidos y `control-seguridad` bloquea el merge.
 
 ### F3 · Endurecimiento del pipeline (acordado con Jeancarlo el 11/12, después de revisar T3.1 y T3.2)
 
@@ -464,6 +466,26 @@ Archivo principal: `.github/workflows/pipeline.yml`, disparado con `pull_request
      repositorio (sin diff), verificación de la huella del modelo y del resultado de las pruebas.
   3. `ci(ci): registra la versión estable con tag y release al integrar en main`: `.github/workflows/release.yml`.
 - **Criterios:** un PR `test→main` en verde habilita el merge y, al integrarse, crea la release.
+- **Diseño:**
+  - `control-seguridad` (`scripts/control_seguridad.py`) recibe `toJSON(needs)` y exige `success` en cada control;
+    solo acepta un job omitido cuando no corresponde a la rama destino (`e2e` hacia `dev`; `validacion-final` hacia
+    `dev` y `test`). Un job omitido cuenta como exitoso para GitHub, por eso el ruleset exige este job y no cada uno.
+    El script sale de `dev` (solo este PR usa el suyo, porque `dev` aún no lo tiene).
+  - Hacia `main`, `analisis-vulnminer` analiza el proyecto completo (sin `--base`).
+  - `validacion-final` (`scripts/validacion_final.py`, scripts de `dev` y huella de `main` o `dev`) verifica:
+    procedencia (`test` del mismo repositorio y en su último commit), pruebas, reporte del análisis completo
+    (APROBADO, política `cualquiera`, mismo commit), huella SHA256 del modelo y las políticas de `dev`, `test` y
+    `main` (API `rules/branches`: PR con aprobación y CODEOWNERS, checks `validar-ramas` y `control-seguridad`, sin
+    borrado ni force push). Hasta que T3.6 active los checks obligatorios, un PR `test→main` queda bloqueado.
+  - Ambos workflows usan `shell: bash` (`-eo pipefail`): sin shell explícito, un control que falla antes de `| tee`
+    dejaría el paso en verde.
+  - `release.yml` (al integrar en `main`) calcula la versión con `scripts/version_estable.py` (v1.0.0 y luego sube el
+    parche) y publica la release con la huella del modelo; es el único job con `contents: write`.
+- **Verificado en local** (bloques `run:` del workflow con `bash -eo pipefail`, repositorio con `dev`, `test` y
+  `main`): análisis completo hacia `main` → APROBADO en 43 archivos; validación final con las reglas reales → bloquea
+  por los checks de T3.6 y, con ellos, aprueba; e2e fallido, `test` desactualizado y modelo alterado → bloquea; un PR
+  que reemplaza los scripts de validación o de control no cambia el resultado; versión v1.0.0 → v1.0.1 y no repite
+  la etiqueta al re-ejecutar.
 
 ### T3.6 · Rulesets, checks obligatorios y CODEOWNERS — Josue
 
@@ -476,6 +498,8 @@ Archivo principal: `.github/workflows/pipeline.yml`, disparado con `pull_request
   1. `docs(repo): documenta la política de ramas y protección en docs/RAMAS.md`
   2. `docs(repo): exporta la configuración del ruleset a docs/rulesets/`
      (`gh api repos/{owner}/{repo}/rulesets/<id>` → JSON).
+  3. `security(ci): quita el respaldo que usa el control-seguridad del PR` (el paso «Descargar el control del PR
+     mientras dev no lo tenga» solo hacía falta hasta que T3.5 llegara a `dev`).
 - **Criterios:** push directo a `dev`, `test` o `main` es rechazado; no se puede mergear sin checks en verde ni sin
   aprobación de un code owner.
 
