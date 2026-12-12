@@ -30,6 +30,21 @@ def test_lista_en_orden_de_id(repositorio):
     assert [p.nombre for p in repositorio.listar()] == ["Teclado", "Ratón"]
 
 
+def test_filtra_por_parte_del_nombre_sin_distinguir_mayusculas(repositorio):
+    repositorio.crear(TECLADO)
+    repositorio.crear(DatosProducto("Ratón", "", 1500, 3))
+    repositorio.crear(DatosProducto("Teclado numérico", "", 2000, 5))
+    assert [p.nombre for p in repositorio.listar("TECLA")] == ["Teclado", "Teclado numérico"]
+    assert repositorio.listar("monitor") == []
+
+
+def test_los_comodines_de_like_se_buscan_como_texto(repositorio):
+    repositorio.crear(TECLADO)
+    repositorio.crear(DatosProducto("Descuento 50%", "", 1000, 1))
+    assert [p.nombre for p in repositorio.listar("%")] == ["Descuento 50%"]
+    assert repositorio.listar("_") == []
+
+
 def test_reemplaza_todos_los_campos(repositorio):
     repositorio.crear(TECLADO)
     actualizado = repositorio.reemplazar(1, DatosProducto("Teclado 2", "Inalámbrico", 5000, 4))
