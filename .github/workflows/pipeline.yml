@@ -264,6 +264,57 @@ jobs:
           done
           python3 "$RUNNER_TEMP/resumen_analisis.py" "$RUNNER_TEMP/reportes/analisis.json" --codigo "$CODIGO" >> "$GITHUB_STEP_SUMMARY"
 
+  # Sección 5.6 y columna MAIN de la Tabla 2: validación final antes de integrar en main. Solo se ejecuta si las pruebas
+  # y el análisis del proyecto completo terminaron bien; si no, queda omitido y control-seguridad bloquea el merge.
+  validacion-final:
+    name: validacion-final
+    needs: [build-pruebas, e2e, pruebas-herramientas, analisis-vulnminer]
+    if: github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Historial completo: la procedencia se compara con la punta de test y la huella sale de una rama de confianza.
+      - name: Descargar el código del PR con su historial
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Los scripts salen de dev y la huella del modelo de main (o de dev en la primera promoción), igual que el motor
+      # del análisis: el PR no puede cambiar lo que lo evalúa. Todo queda fuera del workspace, que controla el PR.
+      - name: Preparar los scripts y la huella de confianza
+        run: |
+          mkdir -p "$RUNNER_TEMP/confiable" "$RUNNER_TEMP/reglas"
+          git archive origin/dev scripts | tar -x -C "$RUNNER_TEMP/confiable"
+          huella=security/vulnminer/modelos/vulnminer.joblib.sha256
+          origen=origin/main
+          git cat-file -e "$origen:$huella" 2>/dev/null || origen=origin/dev
+          git show "$origen:$huella" > "$RUNNER_TEMP/huella.sha256"
+          echo "Scripts de origin/dev; huella del modelo de $origen."
+      - name: Descargar el reporte del análisis completo
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.analisis-vulnminer.outputs.reporte }}
+          path: ${{ runner.temp }}/reportes
+      # Reglas activas de cada rama protegida (solo lectura: el GITHUB_TOKEN no puede cambiarlas). Si la consulta
+      # falla, falta el archivo y la validación lo informa como incumplimiento.
+      - name: Consultar las reglas de protección de dev, test y main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for rama in dev test main; do
+            destino="$RUNNER_TEMP/reglas/reglas-$rama.json"
+            gh api "repos/$GITHUB_REPOSITORY/rules/branches/$rama" > "$destino" || rm -f "$destino"
+          done
+      - name: Validar la integración en main
+        env:
+          PRUEBAS: ${{ toJSON(needs) }}
+        run: |
+          python3 "$RUNNER_TEMP/confiable/scripts/validacion_final.py" \
+            --evento "$GITHUB_EVENT_PATH" --punta-test "$(git rev-parse origin/test)" \
+            --modelo security/vulnminer/modelos/vulnminer.joblib --huella "$RUNNER_TEMP/huella.sha256" \
+            --reporte "$RUNNER_TEMP/reportes/analisis.json" --pruebas "$PRUEBAS" --reglas "$RUNNER_TEMP/reglas" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
   # Sección 4.5: avisa al grupo de Telegram cuando el análisis bloquea el PR (vulnerabilidades o error). El bloqueo no
   # depende de este job: lo marca analisis-vulnminer, y un fallo de Telegram solo queda como advertencia (E12).
   # No avisa si vulnminer aprobó (código 0) y falló un paso posterior, ni cuando solo se edita el título o la
