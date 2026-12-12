@@ -80,7 +80,8 @@ Reglas:
 - Título: `[T<id>] Descripción corta`, por ejemplo `[T2.2] Servicio productos con CRUD protegido por rol`.
 - Cuerpo: la plantilla completa (`.github/pull_request_template.md`), con la salida de `scripts/check.py`.
 - Revisor: `@Jeancarlospp` en todos los PRs; los PRs de Jeancarlo los revisa `@josu4ss`.
-- Se mergea solo con el CI en verde y la aprobación del revisor. Tipo de merge: **merge commit**.
+- Se mergea solo con el CI en verde y la aprobación del revisor **registrada en GitHub** (*Approve*; un aviso por chat
+  no cuenta). Tipo de merge: **merge commit**.
 - Un PR = una tarea. Si crece demasiado, se divide en tareas en el PLAN.
 
 ## 5. Pruebas por servicio

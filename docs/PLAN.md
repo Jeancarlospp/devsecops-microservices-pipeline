@@ -36,7 +36,7 @@
 | T2.3 | Microservicio `pedidos` (Express) | Josue | T2.0 | ✅ |
 | T2.4 | Pruebas funcionales y de integración entre servicios (e2e) | Alexander | T2.1, T2.2, T2.3 | ✅ |
 | T3.1 | Workflow: validación de ramas | Josue | F0 | ✅ |
-| T3.2 | Workflow: build y pruebas por etapa | Josue | T3.1, T2.0 | ⬜ |
+| T3.2 | Workflow: build y pruebas por etapa | Josue | T3.1, T2.0 | ✅ |
 | T3.3 | Workflow: análisis con vulnminer y reportes | Jeancarlo | T1.5, T3.1 | ⬜ |
 | T3.4 | Notificaciones por Telegram | Jeancarlo | T3.3 | ⬜ |
 | T3.5 | Validación final hacia `main` y versión estable | Jeancarlo | T3.2, T3.3 | ⬜ |
@@ -115,6 +115,8 @@ Como el hook `no-commit-to-branch` ya está activo, se usa `SKIP=no-commit-to-br
       Enforcement **Active**, bypass list **vacía**, objetivo `dev`, `test`, `main`; activar
       **Restrict deletions**, **Block force pushes**, **Require a pull request before merging** (0 aprobaciones por ahora).
       Los *status checks* obligatorios se agregan en T3.6.
+- [ ] **Adelantado de T3.6 (11/12):** en el mismo ruleset, *Require a pull request before merging* →
+      **Required approvals = 1** (los PRs #14 y #15 se mergearon sin aprobación).
 - [x] Bot de Telegram: crearlo con @BotFather, crear un grupo con los 3 integrantes y el bot, obtener el `chat_id`
       con `https://api.telegram.org/bot<TOKEN>/getUpdates`, y en @BotFather aplicar `/setjoingroups` → Disable y `/setprivacy` → Enable.
 - [x] *Settings → Secrets and variables → Actions*: `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`.
@@ -371,6 +373,33 @@ Archivo principal: `.github/workflows/pipeline.yml`, disparado con `pull_request
   4. `ci(ci): ejecuta las pruebas de security/ y scripts/`
 - **Criterios:** una prueba rota en un PR hace fallar el job y bloquea el merge (E09); los jobs de prueba no
   tienen acceso a secretos.
+- **Jobs por rama destino** (resumen de las condiciones `if:` de `pipeline.yml`, que es la fuente de verdad; T3.5 lo
+  usa para distinguir un job omitido a propósito de uno omitido indebidamente):
+
+  | Job (`pipeline.yml`) | PR → `dev` | PR → `test` / `main` |
+  |---|:---:|:---:|
+  | `validar-ramas` | ejecuta | ejecuta |
+  | `build-pruebas` (matriz `auth`, `pedidos`, `productos`): build, unitarias e integración | ejecuta | ejecuta |
+  | `build-pruebas`: pasos de API y autenticación | pasos omitidos | ejecuta |
+  | `e2e` (`scripts/e2e.py` con Docker Compose) | omitido | ejecuta |
+  | `pruebas-herramientas` (`security/tests` y `tests/scripts`) | ejecuta | ejecuta |
+
+  Si `validar-ramas` falla, todos los demás quedan omitidos.
+
+### F3 · Endurecimiento del pipeline (acordado con Jeancarlo el 11/12, después de revisar T3.1 y T3.2)
+
+- **Rama:** `feature/f3-endurecimiento-pipeline` · revisor `josu4ss`.
+- **Commits**
+  1. `security(ci): ejecuta el validador de ramas desde dev y no desde el PR`: un PR que modifique
+     `scripts/validar_ramas.py` no puede aprobarse a sí mismo (`ref: dev` en el checkout de `validar-ramas`; no la
+     rama destino, porque `test` y `main` no tienen el script hasta la primera promoción).
+     Editar el propio workflow sigue siendo posible en un PR; eso lo frena la revisión de CODEOWNERS (T3.6).
+  2. `ci(ci): cancela ejecuciones obsoletas del mismo PR y limita la duración de cada job`: `concurrency` por número
+     de PR (editar el título o la descripción no cancela la ejecución en curso) y `timeout-minutes` en cada job.
+  3. `docs(repo): ...`: T3.2 ✅, tabla de jobs por etapa, aprobación obligatoria y regla de merge en `CONTRIBUTING.md`.
+- **Pendiente de verificar en GitHub** (lo hace Jeancarlo, cerrando los PRs sin mergear):
+  - un PR `dev → test` ejecuta API, autenticación y `e2e` en Actions;
+  - un PR `feature/... → test` hace fallar `validar-ramas` y omite el resto.
 
 ### T3.3 · Análisis con vulnminer y reportes — Jeancarlo
 
@@ -418,7 +447,7 @@ Archivo principal: `.github/workflows/pipeline.yml`, disparado con `pull_request
 - **Cubre:** 4.2 políticas 1–9 · entregable 4 · E11.
 - **Configuración en GitHub** (Josue la aplica y Jeancarlo verifica)
   - Ruleset: *Require status checks* → `validar-ramas` y `control-seguridad`; *Require a pull request* con
-    **1 aprobación**, **Require review from Code Owners** y **Dismiss stale approvals**; bypass list vacía.
+    **1 aprobación** (ya aplicada en F0 el 11/12), **Require review from Code Owners** y **Dismiss stale approvals**; bypass list vacía.
 - **Commits**
   1. `docs(repo): documenta la política de ramas y protección en docs/RAMAS.md`
   2. `docs(repo): exporta la configuración del ruleset a docs/rulesets/`

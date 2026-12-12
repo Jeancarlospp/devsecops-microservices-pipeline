@@ -8,14 +8,25 @@ on:
 permissions:
   contents: read
 
+# Un commit nuevo cancela la ejecución anterior del mismo PR. Editar el título o la descripción (edited) no la
+# cancela: la nueva ejecución espera a que termine la que está en curso.
+concurrency:
+  group: pipeline-${{ github.event.pull_request.number }}
+  cancel-in-progress: ${{ github.event.action != 'edited' }}
+
 jobs:
   validar-ramas:
     name: validar-ramas
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: Descargar el validador
+      # El validador sale de dev (código ya revisado), no del PR: modificar scripts/validar_ramas.py en el PR no cambia
+      # el resultado. Se usa dev y no la rama destino porque test y main reciben el script solo al promoverse.
+      # Un PR aún puede editar este workflow; eso lo frenan la aprobación obligatoria y CODEOWNERS en .github/.
+      - name: Descargar el validador de la rama dev
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: dev
           persist-credentials: false
           sparse-checkout: scripts/validar_ramas.py
           sparse-checkout-cone-mode: false
@@ -30,6 +41,7 @@ jobs:
     name: Build y pruebas (${{ matrix.servicio }})
     needs: validar-ramas
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -109,6 +121,7 @@ jobs:
     needs: build-pruebas
     if: github.base_ref == 'test' || github.base_ref == 'main'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Descargar el código
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -132,6 +145,7 @@ jobs:
     name: Pruebas de security y scripts
     needs: validar-ramas
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Descargar el código
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
