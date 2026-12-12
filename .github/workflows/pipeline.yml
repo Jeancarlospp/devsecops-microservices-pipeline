@@ -178,6 +178,27 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # El motor (código, dependencias y huella del modelo) sale de la rama destino, o de dev si la rama destino aún no
+      # tiene security/ (primera promoción), y nunca del PR: un PR no puede debilitar el análisis que lo evalúa. El
+      # modelo sí es el del PR y el motor lo verifica contra la huella de confianza antes de cargarlo, así que un
+      # modelo alterado termina con código 2 (E08) aunque el PR también cambie la huella. Todo queda fuera del
+      # workspace, que controla el PR.
+      - name: Preparar el motor de confianza
+        env:
+          RAMA_DESTINO: ${{ github.base_ref }}
+        run: |
+          origen="origin/$RAMA_DESTINO"
+          git cat-file -e "$origen:security/vulnminer" 2>/dev/null || origen="origin/dev"
+          mkdir -p "$RUNNER_TEMP/confiable"
+          git archive "$origen" security | tar -x -C "$RUNNER_TEMP/confiable"
+          modelo="$RUNNER_TEMP/confiable/security/vulnminer/modelos/vulnminer.joblib"
+          # Si el PR borró el modelo, el motor lo informa como error de ejecución (código 2).
+          if [ -f security/vulnminer/modelos/vulnminer.joblib ]; then
+            cp security/vulnminer/modelos/vulnminer.joblib "$modelo"
+          else
+            rm -f "$modelo"
+          fi
+          echo "Motor, dependencias y huella de $origen; modelo del PR."
       - name: Preparar Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -187,14 +208,16 @@ jobs:
             security/requirements.txt
             security/requirements-dev.txt
       - name: Instalar el motor de análisis
+        env:
+          CARPETA_MOTOR: ${{ runner.temp }}/confiable/security
         run: |
           python -m venv "$RUNNER_TEMP/motor"
-          "$RUNNER_TEMP/motor/bin/python" -m pip install -r security/requirements.txt
+          "$RUNNER_TEMP/motor/bin/python" -m pip install -r "$CARPETA_MOTOR/requirements.txt"
       # Tabla 1 del enunciado: 0 continúa; 1 (vulnerabilidades) y 2 (error del análisis) bloquean el merge.
       # El código queda en la salida del paso para los pasos siguientes, que se ejecutan aunque este falle.
       - name: Analizar los cambios del PR con vulnminer
         id: analisis
-        working-directory: security
+        working-directory: ${{ runner.temp }}/confiable/security
         env:
           RAMA_DESTINO: ${{ github.base_ref }}
         run: |
