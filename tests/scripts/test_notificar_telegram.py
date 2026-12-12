@@ -45,7 +45,7 @@ def reporte(hallazgos: list[dict], **extra) -> dict:
         "total_hallazgos": len(hallazgos),
         "resumen": {
             "por_severidad": {"Crítica": 1, "Alta": 1, "Media": 0, "Baja": 0},
-            "por_microservicio": {"pedidos": len(hallazgos)},
+            "por_microservicio": {"auth": 0, "pedidos": len(hallazgos), "productos": 0},
         },
         "hallazgos": hallazgos,
         **extra,
@@ -79,7 +79,7 @@ def test_el_mensaje_lleva_los_diez_campos_de_la_figura_9():
     assert "<b>Pull Request:</b> #25" in mensaje
     assert "<b>Commit:</b> <code>a8c42f1</code>" in mensaje
     assert "<b>Integración:</b> feature/login → dev" in mensaje
-    assert "<b>Microservicios:</b> pedidos" in mensaje
+    assert "<b>Microservicios:</b> pedidos\n" in mensaje
     assert "🔴 Vulnerabilidad 1: A01:2025 Control de acceso deficiente (Crítica · pedidos)" in mensaje
     assert "🟠 Vulnerabilidad 2: A01:2025 Configuración de seguridad incorrecta (Alta · pedidos)" in mensaje
     assert "<b>Total de vulnerabilidades detectadas:</b> 2" in mensaje

@@ -65,10 +65,9 @@ def hallazgos_del_reporte(reporte: dict) -> list[dict]:
     return [h for h in lista if isinstance(h, dict)] if isinstance(lista, list) else []
 
 
-def microservicios_afectados(reporte: dict, hallazgos: list[dict]) -> list[str]:
-    por_microservicio = objeto(objeto(reporte.get("resumen")).get("por_microservicio"))
-    nombres = list(por_microservicio) or [h.get("microservicio") for h in hallazgos]
-    return sorted({str(n) for n in nombres if n})
+def microservicios_afectados(hallazgos: list[dict]) -> str:
+    """Solo los microservicios con hallazgos: el resumen del reporte también cuenta los que quedaron en cero."""
+    return ", ".join(sorted({str(h["microservicio"]) for h in hallazgos if h.get("microservicio")}))
 
 
 def linea_vulnerabilidad(numero: int, hallazgo: dict) -> str:
@@ -111,7 +110,7 @@ def generar_mensaje(reporte: dict | None, contexto: dict, codigo: str) -> str:
         f"🔀 <b>Pull Request:</b> #{texto(contexto['pull_request'] or datos.get('pull_request'))}",
         f"🔖 <b>Commit:</b> <code>{texto(str(commit)[:7])}</code>",
         f"🌿 <b>Integración:</b> {texto(origen)} → {texto(destino)}",
-        f"🧩 <b>Microservicios:</b> {texto(', '.join(microservicios_afectados(datos, hallazgos)))}",
+        f"🧩 <b>Microservicios:</b> {texto(microservicios_afectados(hallazgos))}",
         "──────────────",
         "🔍 <b>Resultados del análisis</b>",
         *resultados(reporte, hallazgos, codigo),
