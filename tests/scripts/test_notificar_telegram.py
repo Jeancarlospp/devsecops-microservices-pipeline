@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import urllib.error
+from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
@@ -104,6 +105,36 @@ def test_escapa_el_html_que_controla_el_autor_del_pr():
     assert "feature/&lt;a href=&quot;x&quot;&gt;&amp;" in mensaje
     assert "&lt;b&gt;dev&lt;/b&gt;" in mensaje
     assert '<a href="x">' not in mensaje
+
+
+class EtiquetasHTML(HTMLParser):
+    """Registra las etiquetas del mensaje para comprobar que Telegram podrá interpretarlo (modo HTML)."""
+
+    def __init__(self):
+        super().__init__()
+        self.abiertas: list[str] = []
+        self.usadas: set[str] = set()
+
+    def handle_starttag(self, etiqueta, atributos):
+        self.abiertas.append(etiqueta)
+        self.usadas.add(etiqueta)
+
+    def handle_endtag(self, etiqueta):
+        assert self.abiertas.pop() == etiqueta
+
+
+@pytest.mark.parametrize("hostil", ["<script>x</script>", 'a & b < c > "d"', "</b><a href='http://malo'>", "<code>"])
+def test_telegram_siempre_puede_interpretar_el_html(hostil):
+    hallazgos = [hallazgo(1, severidad=hostil, nombre=hostil) | {"microservicio": hostil}]
+    datos = reporte(hallazgos, error=hostil)
+    contexto_hostil = contexto(repositorio=hostil, desarrollador=hostil, rama_origen=hostil, rama_destino=hostil)
+    for codigo in ("1", "2"):
+        analizador = EtiquetasHTML()
+        analizador.feed(notificar_telegram.generar_mensaje(datos, contexto_hostil, codigo))
+        analizador.close()
+
+        assert analizador.abiertas == []
+        assert analizador.usadas <= {"b", "code", "a"}
 
 
 def test_un_error_del_analisis_muestra_el_motivo_y_bloquea():
