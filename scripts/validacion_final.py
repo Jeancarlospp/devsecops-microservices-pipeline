@@ -8,6 +8,7 @@ y termina en 1 si alguna falla, de modo que el merge hacia main queda bloqueado.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -33,6 +34,19 @@ def verificar_procedencia(evento: Path, punta_test: str) -> Verificacion:
     return control, True, f"test → main en el commit {cabeza[:7]}, el último de test"
 
 
+def verificar_modelo(modelo: Path, huella: Path) -> Verificacion:
+    """Verificación de artefactos (Figura 7): el modelo del PR es idéntico al que registra la huella de confianza."""
+    control = "Integridad del modelo"
+    try:
+        esperada = huella.read_text(encoding="utf-8").split()[0].lower()
+        real = hashlib.sha256(modelo.read_bytes()).hexdigest()
+    except (OSError, IndexError, UnicodeDecodeError):
+        return control, False, "no se encontró el modelo o su huella de confianza"
+    if real != esperada:
+        return control, False, "la huella SHA256 del modelo no coincide con la de confianza"
+    return control, True, f"SHA256 {real[:12]}… igual a la huella de confianza"
+
+
 def resumen(verificaciones: list[Verificacion]) -> str:
     filas = [[celda(control), "✅" if ok else "❌", celda(detalle)] for control, ok, detalle in verificaciones]
     aprobado = all(ok for _, ok, _ in verificaciones)
@@ -45,9 +59,14 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--evento", type=Path, required=True, help="archivo JSON de GITHUB_EVENT_PATH")
     parser.add_argument("--punta-test", required=True, help="último commit de la rama test (git rev-parse)")
+    parser.add_argument("--modelo", type=Path, required=True, help="modelo del PR (vulnminer.joblib)")
+    parser.add_argument("--huella", type=Path, required=True, help="huella SHA256 de confianza del modelo")
     args = parser.parse_args()
 
-    verificaciones = [verificar_procedencia(args.evento, args.punta_test)]
+    verificaciones = [
+        verificar_procedencia(args.evento, args.punta_test),
+        verificar_modelo(args.modelo, args.huella),
+    ]
     sys.stdout.write(resumen(verificaciones))
     fallidas = [(control, detalle) for control, ok, detalle in verificaciones if not ok]
     for control, detalle in fallidas:
