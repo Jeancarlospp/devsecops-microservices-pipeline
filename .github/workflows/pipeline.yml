@@ -165,3 +165,45 @@ jobs:
           security/.venv/bin/python -m pip install -r security/requirements-dev.txt
       - name: Ejecutar las pruebas del motor y los scripts
         run: security/.venv/bin/python -m pytest -q security/tests tests/scripts
+
+  analisis-vulnminer:
+    name: analisis-vulnminer
+    needs: validar-ramas
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Historial completo: vulnminer compara la rama destino con el PR mediante git diff.
+      - name: Descargar el código del PR con su historial
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Preparar Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            security/requirements.txt
+            security/requirements-dev.txt
+      - name: Instalar el motor de análisis
+        run: |
+          python -m venv "$RUNNER_TEMP/motor"
+          "$RUNNER_TEMP/motor/bin/python" -m pip install -r security/requirements.txt
+      # Tabla 1 del enunciado: 0 continúa; 1 (vulnerabilidades) y 2 (error del análisis) bloquean el merge.
+      # El código queda en la salida del paso para los pasos siguientes, que se ejecutan aunque este falle.
+      - name: Analizar los cambios del PR con vulnminer
+        id: analisis
+        working-directory: security
+        env:
+          RAMA_DESTINO: ${{ github.base_ref }}
+        run: |
+          "$RUNNER_TEMP/motor/bin/python" -m vulnminer scan "$GITHUB_WORKSPACE/services" \
+            --base "origin/$RAMA_DESTINO" --fail-on cualquiera --output "$RUNNER_TEMP/reportes" --max-console 50 \
+            && codigo=0 || codigo=$?
+          echo "codigo=$codigo" >> "$GITHUB_OUTPUT"
+          case "$codigo" in
+            0) echo "Sin vulnerabilidades bloqueantes." ;;
+            1) echo "::error::vulnminer detectó vulnerabilidades que incumplen la política: el merge queda bloqueado."; exit 1 ;;
+            *) echo "::error::vulnminer no pudo completar el análisis (código $codigo): el merge queda bloqueado."; exit 1 ;;
+          esac
