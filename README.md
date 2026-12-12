@@ -42,6 +42,7 @@ No empieces ninguna tarea hasta que `verificar_entorno.py` termine con código 0
 | Pruebas e2e entre servicios | `scripts/e2e.py` | Python · Docker Compose | ✅ T2.4 |
 | Pipeline | `.github/workflows/` | GitHub Actions | ✅ F3 completa (T3.1–T3.6) |
 | Notificaciones | `scripts/notificar_telegram.py` | Telegram Bot API | ✅ T3.4 |
+| Evidencias de los escenarios | [`docs/evidencias/`](docs/evidencias/README.md) | Markdown y capturas | 🔄 10 de 12 (E06 y E07 con F5) |
 
 El estado oficial de cada tarea (✅ solo cuando su PR está mergeado en `dev`) está en
 [`docs/PLAN.md`](docs/PLAN.md#resumen-y-estado).
