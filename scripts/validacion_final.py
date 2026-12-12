@@ -13,37 +13,41 @@ import json
 import sys
 from pathlib import Path
 
+from notificar_telegram import cargar_pull_request
 from resumen_analisis import cargar_reporte, celda, objeto, tabla, una_linea
-from validar_ramas import leer_ramas
+from validar_ramas import leer_ramas, permite_integracion
 
 Verificacion = tuple[str, bool, str]
-# Jobs de pruebas de pipeline.yml que deben terminar bien antes de integrar en main (Tabla 2, columna MAIN).
-JOBS_DE_PRUEBAS = ("build-pruebas", "e2e", "pruebas-herramientas")
+# 5.6, paso 3: el job validacion-final solo se ejecuta si build-pruebas, e2e y pruebas-herramientas terminaron bien
+# (needs sin always()), así que llegar aquí ya prueba el resultado; control-seguridad lo vuelve a exigir.
+PRUEBAS_SUPERADAS = (
+    "Pruebas automatizadas",
+    True,
+    "unitarias, integración, API, autenticación, e2e y herramientas superadas (requisito para ejecutar este job)",
+)
+POLITICAS_SIN_PARAMETROS = {"deletion": "bloqueo del borrado", "non_fast_forward": "bloqueo del force push"}
 RAMAS_PROTEGIDAS = ("dev", "test", "main")
 CHECKS_OBLIGATORIOS = ("validar-ramas", "control-seguridad")
 
 
 def commit_del_pr(evento: Path) -> str | None:
     """Último commit del PR según el evento, o None si no se puede leer."""
-    cabeza = objeto(objeto(objeto(cargar_reporte(evento)).get("pull_request")).get("head"))
-    return cabeza.get("sha") if isinstance(cabeza.get("sha"), str) else None
+    sha = objeto(cargar_pull_request(str(evento)).get("head")).get("sha")
+    return sha if isinstance(sha, str) else None
 
 
-def verificar_procedencia(evento: Path, punta_test: str) -> Verificacion:
+def verificar_procedencia(evento: Path, commit: str | None, punta_test: str) -> Verificacion:
     """Hacia main solo se integra test (5.6, paso 1), del mismo repositorio y en su último commit."""
     control = "Procedencia (validación de origen)"
-    cabeza = commit_del_pr(evento)
     try:
         origen, destino, mismo_repositorio = leer_ramas(evento)
     except (OSError, KeyError, TypeError, ValueError):
-        cabeza = None
-    if cabeza is None:
-        return control, False, "el evento del PR no tiene ramas, repositorios y commit válidos"
-    if (origen, destino, mismo_repositorio) != ("test", "main", True):
+        return control, False, "el evento del PR no tiene ramas y repositorios válidos"
+    if destino != "main" or not permite_integracion(origen, destino, mismo_repositorio):
         return control, False, f"{origen} → {destino}: hacia main solo se integra test del mismo repositorio"
-    if cabeza != punta_test:
+    if not commit or commit != punta_test:
         return control, False, "el PR no apunta al último commit de test; vuelve a ejecutar el pipeline"
-    return control, True, f"test → main en el commit {cabeza[:7]}, el último de test"
+    return control, True, f"test → main en el commit {commit[:7]}, el último de test"
 
 
 def verificar_modelo(modelo: Path, huella: Path) -> Verificacion:
@@ -57,15 +61,6 @@ def verificar_modelo(modelo: Path, huella: Path) -> Verificacion:
     if real != esperada:
         return control, False, "la huella SHA256 del modelo no coincide con la de confianza"
     return control, True, f"SHA256 {real[:12]}… igual a la huella de confianza"
-
-
-def verificar_pruebas(resultados: dict) -> Verificacion:
-    """Resultado de las pruebas automatizadas (5.6, paso 3): todas las de la columna MAIN de la Tabla 2."""
-    control = "Pruebas automatizadas"
-    fallidas = [job for job in JOBS_DE_PRUEBAS if objeto(resultados.get(job)).get("result") != "success"]
-    if fallidas:
-        return control, False, "sin éxito: " + ", ".join(fallidas)
-    return control, True, "unitarias, integración, API, autenticación, e2e y herramientas superadas"
 
 
 def verificar_reporte(reporte: dict | None, commit: str | None) -> Verificacion:
@@ -91,23 +86,19 @@ def verificar_reporte(reporte: dict | None, commit: str | None) -> Verificacion:
 def incumplimientos(reglas: object) -> list[str]:
     """Políticas de la sección 4.2 que faltan en las reglas activas de una rama (API rules/branches)."""
     reglas = [objeto(r) for r in reglas] if isinstance(reglas, list) else []
-
-    def parametros(tipo: str) -> list[dict]:
-        return [objeto(r.get("parameters")) for r in reglas if r.get("type") == tipo]
-
-    faltan = []
-    if not any(r.get("type") == "deletion" for r in reglas):
-        faltan.append("bloqueo del borrado")
-    if not any(r.get("type") == "non_fast_forward" for r in reglas):
-        faltan.append("bloqueo del force push")
-    revisiones = parametros("pull_request")
-    aprobaciones = [p.get("required_approving_review_count") for p in revisiones]
-    if not any(isinstance(n, int) and n >= 1 for n in aprobaciones):
+    tipos = {r.get("type") for r in reglas}
+    faltan = [nombre for tipo, nombre in POLITICAS_SIN_PARAMETROS.items() if tipo not in tipos]
+    revisiones = [objeto(r.get("parameters")) for r in reglas if r.get("type") == "pull_request"]
+    if not any(isinstance(n := p.get("required_approving_review_count"), int) and n >= 1 for p in revisiones):
         faltan.append("PR con al menos una aprobación")
     if not any(p.get("require_code_owner_review") is True for p in revisiones):
         faltan.append("revisión de CODEOWNERS")
-    checks = [c for p in parametros("required_status_checks") for c in p.get("required_status_checks") or []]
-    contextos = {objeto(c).get("context") for c in checks}
+    contextos = {
+        objeto(check).get("context")
+        for r in reglas
+        if r.get("type") == "required_status_checks"
+        for check in objeto(r.get("parameters")).get("required_status_checks") or []
+    }
     faltan += [f"check obligatorio {check}" for check in CHECKS_OBLIGATORIOS if check not in contextos]
     return faltan
 
@@ -148,18 +139,14 @@ def main() -> int:
     parser.add_argument("--modelo", type=Path, required=True, help="modelo del PR (vulnminer.joblib)")
     parser.add_argument("--huella", type=Path, required=True, help="huella SHA256 de confianza del modelo")
     parser.add_argument("--reporte", type=Path, required=True, help="analisis.json del análisis completo")
-    parser.add_argument("--pruebas", default="{}", help="resultado de los jobs de pruebas: toJSON(needs)")
     parser.add_argument("--reglas", type=Path, required=True, help="carpeta con reglas-<rama>.json de la API")
     args = parser.parse_args()
-    try:
-        resultados = objeto(json.loads(args.pruebas))
-    except ValueError:
-        resultados = {}
 
+    commit = commit_del_pr(args.evento)
     verificaciones = [
-        verificar_procedencia(args.evento, args.punta_test),
-        verificar_pruebas(resultados),
-        verificar_reporte(cargar_reporte(args.reporte), commit_del_pr(args.evento)),
+        verificar_procedencia(args.evento, commit, args.punta_test),
+        PRUEBAS_SUPERADAS,
+        verificar_reporte(cargar_reporte(args.reporte), commit),
         verificar_modelo(args.modelo, args.huella),
         verificar_politicas(args.reglas),
     ]

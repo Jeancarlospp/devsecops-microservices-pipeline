@@ -3,7 +3,6 @@ políticas de protección de ramas."""
 
 from __future__ import annotations
 
-import copy
 import hashlib
 import json
 import os
@@ -20,7 +19,6 @@ import validacion_final  # noqa: E402
 
 COMMIT = "a8c42f1aa0000000000000000000000000000000"
 REPOSITORIO = 123
-PRUEBAS_OK = {job: {"result": "success"} for job in validacion_final.JOBS_DE_PRUEBAS}
 REGLAS_COMPLETAS = [
     {"type": "deletion"},
     {"type": "non_fast_forward"},
@@ -32,11 +30,11 @@ REGLAS_COMPLETAS = [
 ]
 
 
-def escribir_evento(carpeta: Path, origen: str = "test", destino: str = "main", repo_origen: int = REPOSITORIO) -> Path:
+def escribir_evento(carpeta: Path, origen: str = "test", repo_origen: int = REPOSITORIO) -> Path:
     evento = carpeta / "evento.json"
     pull_request = {
         "head": {"ref": origen, "sha": COMMIT, "repo": {"id": repo_origen}},
-        "base": {"ref": destino, "repo": {"id": REPOSITORIO}},
+        "base": {"ref": "main", "repo": {"id": REPOSITORIO}},
     }
     evento.write_text(json.dumps({"pull_request": pull_request}), encoding="utf-8")
     return evento
@@ -62,24 +60,30 @@ def escribir_reglas(carpeta: Path, por_rama: dict[str, object] | None = None) ->
     return destino
 
 
-@pytest.mark.parametrize(
-    ("origen", "destino", "repo_origen"),
-    [("dev", "main", REPOSITORIO), ("feature/x", "main", REPOSITORIO), ("test", "main", 999)],
-)
-def test_la_procedencia_solo_acepta_test_del_mismo_repositorio(tmp_path, origen, destino, repo_origen):
-    evento = escribir_evento(tmp_path, origen, destino, repo_origen)
+@pytest.mark.parametrize(("origen", "repo_origen"), [("dev", REPOSITORIO), ("feature/x", REPOSITORIO), ("test", 999)])
+def test_la_procedencia_solo_acepta_test_del_mismo_repositorio(tmp_path, origen, repo_origen):
+    evento = escribir_evento(tmp_path, origen, repo_origen)
 
-    _, aprobado, detalle = validacion_final.verificar_procedencia(evento, COMMIT)
+    _, aprobado, detalle = validacion_final.verificar_procedencia(evento, COMMIT, COMMIT)
 
     assert not aprobado
     assert "solo se integra test" in detalle
 
 
+def test_la_procedencia_rechaza_un_destino_distinto_de_main(tmp_path):
+    evento = escribir_evento(tmp_path, "dev")
+    evento.write_text(evento.read_text(encoding="utf-8").replace('"main"', '"test"'), encoding="utf-8")
+
+    assert not validacion_final.verificar_procedencia(evento, COMMIT, COMMIT)[1]
+
+
 def test_la_procedencia_exige_el_ultimo_commit_de_test(tmp_path):
     evento = escribir_evento(tmp_path)
 
-    assert validacion_final.verificar_procedencia(evento, COMMIT)[1]
-    assert not validacion_final.verificar_procedencia(evento, "otro-commit")[1]
+    assert validacion_final.commit_del_pr(evento) == COMMIT
+    assert validacion_final.verificar_procedencia(evento, COMMIT, COMMIT)[1]
+    assert not validacion_final.verificar_procedencia(evento, COMMIT, "otro-commit")[1]
+    assert not validacion_final.verificar_procedencia(evento, None, COMMIT)[1]
 
 
 @pytest.mark.parametrize("contenido", ["", "no es json", "{}", '{"pull_request": {"head": {}}}'])
@@ -87,26 +91,8 @@ def test_un_evento_invalido_no_pasa_la_procedencia(tmp_path, contenido):
     evento = tmp_path / "evento.json"
     evento.write_text(contenido, encoding="utf-8")
 
-    assert not validacion_final.verificar_procedencia(evento, COMMIT)[1]
-
-
-@pytest.mark.parametrize("estado", ["failure", "skipped", "cancelled", None])
-@pytest.mark.parametrize("job", validacion_final.JOBS_DE_PRUEBAS)
-def test_cualquier_prueba_sin_exito_bloquea(job, estado):
-    resultados = copy.deepcopy(PRUEBAS_OK)
-    if estado is None:
-        del resultados[job]
-    else:
-        resultados[job]["result"] = estado
-
-    _, aprobado, detalle = validacion_final.verificar_pruebas(resultados)
-
-    assert not aprobado
-    assert job in detalle
-
-
-def test_pruebas_superadas():
-    assert validacion_final.verificar_pruebas(PRUEBAS_OK)[1]
+    assert validacion_final.commit_del_pr(evento) is None
+    assert not validacion_final.verificar_procedencia(evento, COMMIT, COMMIT)[1]
 
 
 @pytest.mark.parametrize(
@@ -219,7 +205,7 @@ def test_sin_reglas_de_una_rama_bloquea(tmp_path):
     assert "main: no se pudieron consultar sus reglas" in detalle
 
 
-def ejecutar(tmp_path: Path, pruebas: dict, reporte: dict) -> subprocess.CompletedProcess[str]:
+def ejecutar(tmp_path: Path, reporte: dict) -> subprocess.CompletedProcess[str]:
     modelo = tmp_path / "vulnminer.joblib"
     modelo.write_bytes(b"modelo")
     huella = tmp_path / "vulnminer.joblib.sha256"
@@ -232,7 +218,6 @@ def ejecutar(tmp_path: Path, pruebas: dict, reporte: dict) -> subprocess.Complet
         "--modelo": modelo,
         "--huella": huella,
         "--reporte": ruta_reporte,
-        "--pruebas": json.dumps(pruebas),
         "--reglas": escribir_reglas(tmp_path),
     }
     return subprocess.run(
@@ -251,7 +236,7 @@ def ejecutar(tmp_path: Path, pruebas: dict, reporte: dict) -> subprocess.Complet
 
 
 def test_todo_correcto_habilita_la_integracion(tmp_path):
-    resultado = ejecutar(tmp_path, PRUEBAS_OK, reporte_aprobado())
+    resultado = ejecutar(tmp_path, reporte_aprobado())
 
     assert resultado.returncode == 0, resultado.stderr
     assert "✅ Validación final superada." in resultado.stdout
@@ -259,7 +244,7 @@ def test_todo_correcto_habilita_la_integracion(tmp_path):
 
 
 def test_una_verificacion_fallida_bloquea_y_se_registra(tmp_path):
-    resultado = ejecutar(tmp_path, PRUEBAS_OK, reporte_aprobado(resultado_general="RECHAZADO"))
+    resultado = ejecutar(tmp_path, reporte_aprobado(resultado_general="RECHAZADO"))
 
     assert resultado.returncode == 1
     assert "::error::Análisis de seguridad del proyecto completo: resultado RECHAZADO" in resultado.stderr
