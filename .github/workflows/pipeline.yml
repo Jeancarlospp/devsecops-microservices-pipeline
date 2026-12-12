@@ -222,14 +222,20 @@ jobs:
           "$RUNNER_TEMP/motor/bin/python" -m pip install -r "$CARPETA_MOTOR/requirements.txt"
       # Tabla 1 del enunciado: 0 continúa; 1 (vulnerabilidades) y 2 (error del análisis) bloquean el merge.
       # El código queda en la salida del paso para los pasos siguientes, que se ejecutan aunque este falle.
-      - name: Analizar los cambios del PR con vulnminer
+      # Hacia dev y test se analizan los cambios del PR; hacia main, el control final de seguridad (sección 5.6)
+      # analiza el proyecto completo para que nada llegue a la versión estable sin revisar.
+      - name: Analizar el PR con vulnminer
         id: analisis
         working-directory: ${{ runner.temp }}/confiable/security
         env:
           RAMA_DESTINO: ${{ github.base_ref }}
         run: |
-          "$RUNNER_TEMP/motor/bin/python" -m vulnminer scan "$GITHUB_WORKSPACE/services" \
-            --base "origin/$RAMA_DESTINO" --fail-on cualquiera --output "$RUNNER_TEMP/reportes" --max-console 50 \
+          alcance=(--base "origin/$RAMA_DESTINO")
+          if [ "$RAMA_DESTINO" = main ]; then
+            alcance=()
+          fi
+          "$RUNNER_TEMP/motor/bin/python" -m vulnminer scan "$GITHUB_WORKSPACE/services" "${alcance[@]}" \
+            --fail-on cualquiera --output "$RUNNER_TEMP/reportes" --max-console 50 \
             && codigo=0 || codigo=$?
           echo "codigo=$codigo" >> "$GITHUB_OUTPUT"
           case "$codigo" in
