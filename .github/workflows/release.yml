@@ -10,7 +10,14 @@ on:
 permissions:
   contents: read
 
-# Dos integraciones seguidas no deben calcular la misma versión: la segunda espera a que termine la primera.
+# -eo pipefail: un fallo antes de una tubería hace fallar el paso (sin shell explícito GitHub no usa pipefail).
+defaults:
+  run:
+    shell: bash
+
+# Dos integraciones seguidas no deben calcular la misma versión: la segunda espera a que termine la primera. Las
+# integraciones en main requieren aprobación y son esporádicas; si aun así se acumularan varias, GitHub descarta las
+# pendientes intermedias y la siguiente versión registra el último commit.
 concurrency:
   group: version-estable
   cancel-in-progress: false
@@ -29,19 +36,23 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      # Si se vuelve a ejecutar sobre un commit que ya tiene versión, no se crea otra.
+      # Si se vuelve a ejecutar sobre un commit que ya tiene versión (vMAYOR.MENOR.PARCHE), no se crea otra.
       - name: Calcular la versión
         id: version
         run: |
-          actual=$(git tag --points-at HEAD --list 'v*' | head -n 1)
+          actual=$(git tag --points-at HEAD | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)
           if [ -n "$actual" ]; then
             echo "El commit ya está registrado como $actual."
             echo "version=" >> "$GITHUB_OUTPUT"
-          else
-            version=$(git tag --list 'v*' | python3 scripts/version_estable.py)
-            echo "Nueva versión estable: $version"
-            echo "version=$version" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          version=$(git tag --list 'v*' | python3 scripts/version_estable.py)
+          if [ -z "$version" ]; then
+            echo "::error::No se pudo calcular la versión estable."
+            exit 1
+          fi
+          echo "Nueva versión estable: $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       # La huella del modelo acompaña a la release para verificar después qué modelo validó esta versión.
       - name: Publicar la release
         if: steps.version.outputs.version != ''
