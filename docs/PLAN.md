@@ -39,8 +39,8 @@
 | T3.2 | Workflow: build y pruebas por etapa | Josue | T3.1, T2.0 | ✅ |
 | T3.3 | Workflow: análisis con vulnminer y reportes | Jeancarlo | T1.5, T3.1 | ✅ |
 | T3.4 | Notificaciones por Telegram | Jeancarlo | T3.3 | ✅ |
-| T3.5 | Validación final hacia `main` y versión estable | Jeancarlo | T3.2, T3.3 | ⬜ |
-| T3.6 | Rulesets, checks obligatorios y CODEOWNERS activos | Josue | T3.2, T3.3, T3.5 | ⬜ |
+| T3.5 | Validación final hacia `main` y versión estable | Jeancarlo | T3.2, T3.3 | ✅ |
+| T3.6 | Rulesets, checks obligatorios y CODEOWNERS activos | Alexander | T3.2, T3.3, T3.5 | ⬜ |
 | F4 | Escenarios E01–E12 con evidencias | Todos | F1, F2, F3 | ⬜ |
 | F5 | README final, arquitectura, versión v1.0.0 y defensa | Todos | F4 | ⬜ |
 
@@ -487,11 +487,11 @@ Archivo principal: `.github/workflows/pipeline.yml`, disparado con `pull_request
   que reemplaza los scripts de validación o de control no cambia el resultado; versión v1.0.0 → v1.0.1 y no repite
   la etiqueta al re-ejecutar.
 
-### T3.6 · Rulesets, checks obligatorios y CODEOWNERS — Josue
+### T3.6 · Rulesets, checks obligatorios y CODEOWNERS — Alexander
 
 - **Rama:** `feature/t36-politicas-ramas`
 - **Cubre:** 4.2 políticas 1–9 · entregable 4 · E11.
-- **Configuración en GitHub** (Josue la aplica y Jeancarlo verifica)
+- **Configuración en GitHub** (ya activa; Jeancarlo verifica)
   - Ruleset: *Require status checks* → `validar-ramas` y `control-seguridad`; *Require a pull request* con
     **1 aprobación**, **Require review from Code Owners** y **Dismiss stale approvals**; bypass list vacía.
 - **Commits**

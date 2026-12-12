@@ -338,13 +338,6 @@ jobs:
           ref: dev
           persist-credentials: false
           sparse-checkout: scripts
-      # Solo el PR que agrega el control usa su propia versión, porque dev todavía no la tiene.
-      - name: Descargar el control del PR mientras dev no lo tenga
-        if: hashFiles('scripts/control_seguridad.py') == ''
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          sparse-checkout: scripts
       - name: Evaluar los controles obligatorios
         env:
           RESULTADOS: ${{ toJSON(needs) }}
