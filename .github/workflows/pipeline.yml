@@ -315,6 +315,36 @@ jobs:
             --reporte "$RUNNER_TEMP/reportes/analisis.json" --pruebas "$PRUEBAS" --reglas "$RUNNER_TEMP/reglas" \
             | tee -a "$GITHUB_STEP_SUMMARY"
 
+  # Único check obligatorio junto con validar-ramas (políticas 3 y 7 de la sección 4.2). Se ejecuta siempre y falla si
+  # algún control falló, se canceló o se omitió sin corresponder a la rama destino: un job omitido cuenta como exitoso
+  # para GitHub, así que exigir directamente cada job dejaría pasar un control que no se ejecutó (actividad 13 de 4.4).
+  control-seguridad:
+    name: control-seguridad
+    needs: [validar-ramas, build-pruebas, e2e, pruebas-herramientas, analisis-vulnminer, validacion-final]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Descargar el código con su historial
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # El control sale de dev, como el validador: un PR no puede relajar la lista de controles obligatorios. Solo el
+      # PR que lo agrega usa su propia versión, porque dev todavía no la tiene.
+      - name: Evaluar los controles obligatorios
+        env:
+          RESULTADOS: ${{ toJSON(needs) }}
+          RAMA_DESTINO: ${{ github.base_ref }}
+        run: |
+          origen=origin/dev
+          git cat-file -e "$origen:scripts/control_seguridad.py" 2>/dev/null || origen=HEAD
+          mkdir -p "$RUNNER_TEMP/confiable"
+          git archive "$origen" scripts | tar -x -C "$RUNNER_TEMP/confiable"
+          echo "Control de seguridad de $origen."
+          echo "$RESULTADOS" | python3 "$RUNNER_TEMP/confiable/scripts/control_seguridad.py" --destino "$RAMA_DESTINO" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
   # Sección 4.5: avisa al grupo de Telegram cuando el análisis bloquea el PR (vulnerabilidades o error). El bloqueo no
   # depende de este job: lo marca analisis-vulnminer, y un fallo de Telegram solo queda como advertencia (E12).
   # No avisa si vulnminer aprobó (código 0) y falló un paso posterior, ni cuando solo se edita el título o la
