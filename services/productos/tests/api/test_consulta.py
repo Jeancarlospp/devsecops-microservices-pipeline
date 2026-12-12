@@ -42,6 +42,7 @@ def test_busca_por_descripcion(cliente, crear_producto):
     respuesta = cliente.get("/productos/buscar", params={"descripcion": "USB"})
     assert respuesta.status_code == 200
     assert [p["nombre"] for p in respuesta.json()] == ["Teclado"]
+    assert cliente.get("/productos/buscar", params={"descripcion": "' OR '1'='1"}).json() == []
 
 
 def test_obtiene_un_producto_con_el_formato_del_contrato(cliente, crear_producto):

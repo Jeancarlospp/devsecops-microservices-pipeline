@@ -38,9 +38,9 @@ class ProductosRepositorio:
 
     def buscar_por_descripcion(self, texto: str) -> list[Producto]:
         """Productos cuya descripción contiene `texto`."""
-        cursor = self._sesion.connection().connection.cursor()
-        cursor.execute("SELECT id FROM productos WHERE descripcion LIKE '%" + texto + "%' ORDER BY id")  # noqa: S608
-        return [self.obtener(fila[0]) for fila in cursor.fetchall()]
+        # Consulta parametrizada con el ORM; autoescape trata % y _ del texto como caracteres literales.
+        consulta = select(Producto).where(Producto.descripcion.icontains(texto, autoescape=True)).order_by(Producto.id)
+        return list(self._sesion.scalars(consulta))
 
     def obtener(self, producto_id: int) -> Producto:
         producto = self._sesion.get(Producto, producto_id)
