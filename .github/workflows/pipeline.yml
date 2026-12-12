@@ -171,6 +171,9 @@ jobs:
     needs: validar-ramas
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Para los jobs que dependen del análisis (notificación y validación final).
+    outputs:
+      codigo: ${{ steps.analisis.outputs.codigo }}
     steps:
       # Historial completo: vulnminer compara la rama destino con el PR mediante git diff.
       - name: Descargar el código del PR con su historial
@@ -238,3 +241,15 @@ jobs:
           name: reporte-vulnminer-pr${{ github.event.pull_request.number }}-intento${{ github.run_attempt }}
           path: ${{ runner.temp }}/reportes/
           retention-days: 30
+      # El resumen también sale de la rama destino (o de dev) para que el PR no pueda mostrar uno falso; solo se usa
+      # el del PR mientras ninguna de las dos lo tenga.
+      - name: Resumir el análisis en el Job Summary
+        if: always()
+        env:
+          CODIGO: ${{ steps.analisis.outputs.codigo }}
+          RAMA_DESTINO: ${{ github.base_ref }}
+        run: |
+          for origen in "origin/$RAMA_DESTINO" origin/dev HEAD; do
+            git show "$origen:scripts/resumen_analisis.py" > "$RUNNER_TEMP/resumen_analisis.py" 2>/dev/null && break
+          done
+          python3 "$RUNNER_TEMP/resumen_analisis.py" "$RUNNER_TEMP/reportes/analisis.json" --codigo "$CODIGO" >> "$GITHUB_STEP_SUMMARY"
