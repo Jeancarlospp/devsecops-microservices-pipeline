@@ -115,8 +115,6 @@ Como el hook `no-commit-to-branch` ya está activo, se usa `SKIP=no-commit-to-br
       Enforcement **Active**, bypass list **vacía**, objetivo `dev`, `test`, `main`; activar
       **Restrict deletions**, **Block force pushes**, **Require a pull request before merging** (0 aprobaciones por ahora).
       Los *status checks* obligatorios se agregan en T3.6.
-- [ ] **Adelantado de T3.6 (11/12):** en el mismo ruleset, *Require a pull request before merging* →
-      **Required approvals = 1** (los PRs #14 y #15 se mergearon sin aprobación).
 - [x] Bot de Telegram: crearlo con @BotFather, crear un grupo con los 3 integrantes y el bot, obtener el `chat_id`
       con `https://api.telegram.org/bot<TOKEN>/getUpdates`, y en @BotFather aplicar `/setjoingroups` → Disable y `/setprivacy` → Enable.
 - [x] *Settings → Secrets and variables → Actions*: `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`.
@@ -383,6 +381,7 @@ Archivo principal: `.github/workflows/pipeline.yml`, disparado con `pull_request
   | `build-pruebas`: pasos de API y autenticación | pasos omitidos | ejecuta |
   | `e2e` (`scripts/e2e.py` con Docker Compose) | omitido | ejecuta |
   | `pruebas-herramientas` (`security/tests` y `tests/scripts`) | ejecuta | ejecuta |
+  | `analisis-vulnminer` (T3.3) | ejecuta | ejecuta |
 
   Si `validar-ramas` falla, todos los demás quedan omitidos.
 
@@ -396,10 +395,10 @@ Archivo principal: `.github/workflows/pipeline.yml`, disparado con `pull_request
      Editar el propio workflow sigue siendo posible en un PR; eso lo frena la revisión de CODEOWNERS (T3.6).
   2. `ci(ci): cancela ejecuciones obsoletas del mismo PR y limita la duración de cada job`: `concurrency` por número
      de PR (editar el título o la descripción no cancela la ejecución en curso) y `timeout-minutes` en cada job.
-  3. `docs(repo): ...`: T3.2 ✅, tabla de jobs por etapa, aprobación obligatoria y regla de merge en `CONTRIBUTING.md`.
-- **Pendiente de verificar en GitHub** (lo hace Jeancarlo, cerrando los PRs sin mergear):
-  - un PR `dev → test` ejecuta API, autenticación y `e2e` en Actions;
-  - un PR `feature/... → test` hace fallar `validar-ramas` y omite el resto.
+  3. `docs(repo): ...`: T3.2 ✅, tabla de jobs por etapa y regla de merge en `CONTRIBUTING.md`.
+- **Verificación en GitHub** (PRs cerrados sin mergear):
+  - ✅ un PR `dev → test` ejecuta API, autenticación y `e2e` en Actions (PR #17: 6 checks en verde, e2e 7 de 7);
+  - ✅ un PR `feature/... → test` hace fallar `validar-ramas` y omite el resto (PR #18).
 
 ### T3.3 · Análisis con vulnminer y reportes — Jeancarlo
 
@@ -408,11 +407,25 @@ Archivo principal: `.github/workflows/pipeline.yml`, disparado con `pull_request
 - **Commits**
   1. `ci(vulnminer): agrega el job de análisis con permisos de solo lectura`
      (`fetch-depth: 0`; Python 3.12 con caché; `--base origin/<rama destino>`).
-  2. `security(ci): ejecuta el motor de la rama base y usa el del PR solo si el PR modifica security/`
-     (los cambios a `security/` exigen revisión de CODEOWNERS; así E08 se demuestra con un PR que altera el modelo).
+  2. `security(ci): ejecuta siempre el motor de la rama base y verifica el modelo del PR contra su huella`
+     **Cambio respecto al plan (11/12):** el plan usaba el motor del PR cuando el PR modificaba `security/`, pero
+     eso contradice `AGENTS.md` («el análisis se ejecuta con el motor de la rama base, no con el del PR»): un PR podía
+     alterar el modelo y también su huella, o el código del motor, y aprobarse a sí mismo. Ahora el código, las
+     dependencias y la huella SHA256 salen siempre de la rama base (o de `dev` si la base aún no tiene `security/`),
+     extraídos con `git archive` a `$RUNNER_TEMP`, fuera del workspace del PR. El modelo es el del PR y se verifica
+     contra esa huella antes de cargarlo: E08 se demuestra igual (código 2) aunque el PR cambie la huella.
   3. `ci(vulnminer): publica el reporte JSON como artefacto con retención de 30 días`
+     (`reporte-vulnminer-pr<N>-intento<M>`, con JSON y HTML, escritos en `$RUNNER_TEMP` para que el PR no pueda
+     colocar un reporte falso; se publica también si hay hallazgos o error).
   4. `ci(vulnminer): expone el código de salida y el resumen en el Job Summary`
+     (`scripts/resumen_analisis.py`, sin fragmentos de código y tomado de la rama destino o de `dev`, no del PR; el job
+     expone la salida `codigo` para T3.4 y T3.5). Si el PR borra el modelo, el motor lo informa con código 2.
 - **Criterios:** hallazgos → job en rojo y reporte descargable; modelo alterado → código 2 y bloqueo; sin hallazgos → verde.
+- **Alcance:** se analiza `services/` (los microservicios), igual que `scripts/check.py`.
+- **Verificado en local** (ejecutando los bloques `run:` del job con `bash -eo pipefail`): PR sin cambios en `services/`
+  → 0; PR con SQL concatenado en `pedidos` → 1 (A05:2025, Crítica); PR que altera `vulnminer.joblib` → 2 («modelo
+  alterado»), también si el PR actualiza la huella; `dev → test` (sin `security/` en `test`) → motor de `dev`, analiza
+  los tres servicios completos y aprueba.
 
 ### T3.4 · Notificaciones por Telegram — Jeancarlo
 
@@ -447,7 +460,7 @@ Archivo principal: `.github/workflows/pipeline.yml`, disparado con `pull_request
 - **Cubre:** 4.2 políticas 1–9 · entregable 4 · E11.
 - **Configuración en GitHub** (Josue la aplica y Jeancarlo verifica)
   - Ruleset: *Require status checks* → `validar-ramas` y `control-seguridad`; *Require a pull request* con
-    **1 aprobación** (ya aplicada en F0 el 11/12), **Require review from Code Owners** y **Dismiss stale approvals**; bypass list vacía.
+    **1 aprobación**, **Require review from Code Owners** y **Dismiss stale approvals**; bypass list vacía.
 - **Commits**
   1. `docs(repo): documenta la política de ramas y protección en docs/RAMAS.md`
   2. `docs(repo): exporta la configuración del ruleset a docs/rulesets/`
