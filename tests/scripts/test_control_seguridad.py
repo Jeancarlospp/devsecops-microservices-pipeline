@@ -10,22 +10,28 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "control_seguridad.py"
-JOBS = ("validar-ramas", "build-pruebas", "pruebas-herramientas", "analisis-vulnminer", "e2e", "validacion-final")
+CARPETA_SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
+sys.path.insert(0, str(CARPETA_SCRIPTS))
+
+import control_seguridad  # noqa: E402
+
+JOBS = tuple(control_seguridad.CONTROLES)
 
 
-def resultados(**cambios: str | None) -> dict:
-    """Resultado de cada job como lo entrega toJSON(needs); por defecto todos en success."""
-    base = {job: "success" for job in JOBS}
-    base.update({job.replace("_", "-"): resultado for job, resultado in cambios.items()})
-    return {job: {"result": resultado, "outputs": {}} for job, resultado in base.items() if resultado is not None}
+def resultados(cambios: dict[str, str | None] | None = None) -> dict:
+    """Resultado de cada job como lo entrega toJSON(needs); por defecto todos en success, None quita el job."""
+    estados = {job: "success" for job in JOBS} | (cambios or {})
+    return {job: {"result": estado} for job, estado in estados.items() if estado is not None}
+
+
+def fallidos(destino: str, cambios: dict[str, str | None] | None = None) -> list[str]:
+    return [job for job, _, ok in control_seguridad.evaluar(resultados(cambios), destino) if not ok]
 
 
 def ejecutar(destino: str, entrada: dict | str) -> subprocess.CompletedProcess[str]:
-    texto = entrada if isinstance(entrada, str) else json.dumps(entrada)
     return subprocess.run(
-        [sys.executable, str(SCRIPT), "--destino", destino],
-        input=texto,
+        [sys.executable, str(CARPETA_SCRIPTS / "control_seguridad.py"), "--destino", destino],
+        input=entrada if isinstance(entrada, str) else json.dumps(entrada),
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -37,24 +43,18 @@ def ejecutar(destino: str, entrada: dict | str) -> subprocess.CompletedProcess[s
 
 @pytest.mark.parametrize("destino", ["dev", "test", "main"])
 def test_todo_en_verde_habilita_el_merge(destino):
-    resultado = ejecutar(destino, resultados())
-
-    assert resultado.returncode == 0
-    assert "Todos los controles obligatorios se cumplieron" in resultado.stdout
+    assert fallidos(destino) == []
 
 
 @pytest.mark.parametrize(
     ("destino", "omitidos"),
-    [
-        ("dev", {"e2e": "skipped", "validacion_final": "skipped"}),
-        ("test", {"validacion_final": "skipped"}),
-    ],
+    [("dev", ["e2e", "validacion-final"]), ("test", ["validacion-final"])],
 )
 def test_los_controles_que_no_aplican_a_la_etapa_no_bloquean(destino, omitidos):
-    resultado = ejecutar(destino, resultados(**omitidos))
+    evaluacion = control_seguridad.evaluar(resultados(dict.fromkeys(omitidos, "skipped")), destino)
 
-    assert resultado.returncode == 0
-    assert f"no aplica hacia {destino}" in resultado.stdout
+    assert all(ok for *_, ok in evaluacion)
+    assert [job for job, resultado, _ in evaluacion if resultado == f"no aplica hacia {destino}"] == omitidos
 
 
 @pytest.mark.parametrize(
@@ -62,43 +62,44 @@ def test_los_controles_que_no_aplican_a_la_etapa_no_bloquean(destino, omitidos):
     [
         ("test", "e2e"),
         ("main", "e2e"),
-        ("main", "validacion_final"),
-        ("dev", "analisis_vulnminer"),
-        ("dev", "build_pruebas"),
+        ("main", "validacion-final"),
+        ("dev", "analisis-vulnminer"),
+        ("dev", "build-pruebas"),
     ],
 )
 def test_un_control_omitido_indebidamente_bloquea(destino, job):
-    resultado = ejecutar(destino, resultados(**{job: "skipped"}))
-
-    assert resultado.returncode == 1
-    assert f"::error::El control obligatorio {job.replace('_', '-')} no se cumplió" in resultado.stderr
+    assert fallidos(destino, {job: "skipped"}) == [job]
 
 
 @pytest.mark.parametrize("estado", ["failure", "cancelled"])
-@pytest.mark.parametrize("job", ["validar_ramas", "build_pruebas", "pruebas_herramientas", "analisis_vulnminer"])
+@pytest.mark.parametrize("job", JOBS)
 def test_un_control_fallido_o_cancelado_bloquea(job, estado):
-    resultado = ejecutar("dev", resultados(**{job: estado}, e2e="skipped", validacion_final="skipped"))
-
-    assert resultado.returncode == 1
-    assert "El merge queda bloqueado" in resultado.stdout
+    assert job in fallidos("main", {job: estado})
 
 
 def test_un_job_que_falta_en_el_pipeline_bloquea():
     """Si un PR quita un job del workflow, el control lo detecta: la lista de controles sale de dev, no del PR."""
-    resultado = ejecutar("main", resultados(validacion_final=None))
+    evaluacion = control_seguridad.evaluar(resultados({"validacion-final": None}), "main")
+
+    assert ("validacion-final", "no ejecutado", False) in evaluacion
+
+
+def test_validar_ramas_fallido_bloquea_aunque_el_resto_se_omita():
+    cambios = {"validar-ramas": "failure"} | dict.fromkeys(JOBS[1:], "skipped")
+    resultado = ejecutar("main", resultados(cambios))
 
     assert resultado.returncode == 1
-    assert "no ejecutado" in resultado.stdout
+    assert resultado.stderr.count("::error::") == len(JOBS)
+    assert "El merge queda bloqueado" in resultado.stdout
+
+
+def test_la_linea_de_comandos_aprueba_con_todo_en_verde():
+    resultado = ejecutar("dev", resultados({"e2e": "skipped", "validacion-final": "skipped"}))
+
+    assert resultado.returncode == 0
+    assert "Todos los controles obligatorios se cumplieron" in resultado.stdout
 
 
 @pytest.mark.parametrize("entrada", ["", "no es json", "[]", '{"validar-ramas": "success"}'])
 def test_una_entrada_invalida_bloquea(entrada):
     assert ejecutar("dev", entrada).returncode == 1
-
-
-def test_validar_ramas_fallido_bloquea_aunque_el_resto_se_omita():
-    omitidos = {job.replace("-", "_"): "skipped" for job in JOBS[1:]}
-    resultado = ejecutar("main", resultados(validar_ramas="failure", **omitidos))
-
-    assert resultado.returncode == 1
-    assert resultado.stderr.count("::error::") == len(JOBS)

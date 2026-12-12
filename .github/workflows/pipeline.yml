@@ -323,24 +323,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Descargar el código con su historial
+      # El control sale de dev, como el validador: un PR no puede relajar la lista de controles obligatorios.
+      - name: Descargar el control de la rama dev
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          ref: dev
           persist-credentials: false
-      # El control sale de dev, como el validador: un PR no puede relajar la lista de controles obligatorios. Solo el
-      # PR que lo agrega usa su propia versión, porque dev todavía no la tiene.
+          sparse-checkout: scripts
+      # Solo el PR que agrega el control usa su propia versión, porque dev todavía no la tiene.
+      - name: Descargar el control del PR mientras dev no lo tenga
+        if: hashFiles('scripts/control_seguridad.py') == ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
       - name: Evaluar los controles obligatorios
         env:
           RESULTADOS: ${{ toJSON(needs) }}
           RAMA_DESTINO: ${{ github.base_ref }}
         run: |
-          origen=origin/dev
-          git cat-file -e "$origen:scripts/control_seguridad.py" 2>/dev/null || origen=HEAD
-          mkdir -p "$RUNNER_TEMP/confiable"
-          git archive "$origen" scripts | tar -x -C "$RUNNER_TEMP/confiable"
-          echo "Control de seguridad de $origen."
-          echo "$RESULTADOS" | python3 "$RUNNER_TEMP/confiable/scripts/control_seguridad.py" --destino "$RAMA_DESTINO" \
+          echo "$RESULTADOS" | python3 scripts/control_seguridad.py --destino "$RAMA_DESTINO" \
             | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Sección 4.5: avisa al grupo de Telegram cuando el análisis bloquea el PR (vulnerabilidades o error). El bloqueo no
