@@ -110,7 +110,7 @@ Producto:
 
 | Método y ruta | Quién | Respuesta |
 |---|---|---|
-| `GET /productos` | público | `200` lista de productos |
+| `GET /productos?nombre=` | público | `200` lista de productos; con `nombre`, solo los que lo contienen (sin distinguir mayúsculas) · `400` |
 | `GET /productos/{id}` | público | `200` producto · `404` |
 | `POST /productos` | `admin` | `201` producto creado · `400` · `401` · `403` |
 | `PUT /productos/{id}` | `admin` | `200` producto actualizado (reemplazo completo) · `400` · `401` · `403` · `404` |
@@ -118,6 +118,9 @@ Producto:
 | `POST /productos/{id}/reservar` | `cliente` | ver abajo |
 
 `POST`/`PUT` reciben `nombre`, `descripcion`, `precio` y `stock`; se rechazan otros campos (por ejemplo `id`).
+
+El parámetro opcional `nombre` de la consulta acepta de 1 a 100 caracteres; `%` y `_` se buscan como texto, no como
+comodines.
 
 ### `POST /productos/{id}/reservar` — requiere token de `cliente`
 
