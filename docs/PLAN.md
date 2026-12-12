@@ -477,6 +477,8 @@ Archivo principal: `.github/workflows/pipeline.yml`, disparado con `pull_request
     (APROBADO, política `cualquiera`, mismo commit), huella SHA256 del modelo y las políticas de `dev`, `test` y
     `main` (API `rules/branches`: PR con aprobación y CODEOWNERS, checks `validar-ramas` y `control-seguridad`, sin
     borrado ni force push). Hasta que T3.6 active los checks obligatorios, un PR `test→main` queda bloqueado.
+  - Ambos workflows usan `shell: bash` (`-eo pipefail`): sin shell explícito, un control que falla antes de `| tee`
+    dejaría el paso en verde.
   - `release.yml` (al integrar en `main`) calcula la versión con `scripts/version_estable.py` (v1.0.0 y luego sube el
     parche) y publica la release con la huella del modelo; es el único job con `contents: write`.
 - **Verificado en local** (bloques `run:` del workflow con `bash -eo pipefail`, repositorio con `dev`, `test` y
@@ -496,6 +498,8 @@ Archivo principal: `.github/workflows/pipeline.yml`, disparado con `pull_request
   1. `docs(repo): documenta la política de ramas y protección en docs/RAMAS.md`
   2. `docs(repo): exporta la configuración del ruleset a docs/rulesets/`
      (`gh api repos/{owner}/{repo}/rulesets/<id>` → JSON).
+  3. `security(ci): quita el respaldo que usa el control-seguridad del PR` (el paso «Descargar el control del PR
+     mientras dev no lo tenga» solo hacía falta hasta que T3.5 llegara a `dev`).
 - **Criterios:** push directo a `dev`, `test` o `main` es rechazado; no se puede mergear sin checks en verde ni sin
   aprobación de un code owner.
 
