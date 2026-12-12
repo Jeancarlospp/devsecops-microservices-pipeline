@@ -10,7 +10,7 @@ la sección 6 del enunciado pide además como evidencia explícita.
 | E02 | feature → dev con vulnerabilidades bloqueantes | Merge bloqueado y notificación enviada | ✓ | E02.md | ⬜ |
 | E03 | feature → test | Integración bloqueada | ✓ | [E03.md](E03.md) | ✅ |
 | E04 | feature → main | Integración bloqueada | ✓ | [E04.md](E04.md) | ✅ |
-| E05 | dev → main | Integración bloqueada | ✓ | E05.md | ⬜ |
+| E05 | dev → main | Integración bloqueada | ✓ | [E05.md](E05.md) | ✅ |
 | E06 | dev → test con controles exitosos | Promoción habilitada | ✓ | E06.md | ⬜ |
 | E07 | test → main con controles exitosos | Integración final habilitada | ✓ | E07.md | ⬜ |
 | E08 | Fallo durante la ejecución del modelo | Bloqueo preventivo del merge | ✓ | E08.md | ⬜ |
