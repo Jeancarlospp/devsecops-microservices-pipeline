@@ -1,0 +1,57 @@
+name: Versión estable
+
+# Sección 5.6, paso 6: cada integración en main registra una versión estable con su etiqueta y su release. A main
+# solo se llega por un PR desde test con todos los controles obligatorios en verde, así que este workflow no repite
+# las validaciones: solo registra el resultado.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Dos integraciones seguidas no deben calcular la misma versión: la segunda espera a que termine la primera.
+concurrency:
+  group: version-estable
+  cancel-in-progress: false
+
+jobs:
+  registrar-version:
+    name: registrar-version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Único job con escritura: crear la etiqueta y la release.
+    permissions:
+      contents: write
+    steps:
+      - name: Descargar main con sus etiquetas
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Si se vuelve a ejecutar sobre un commit que ya tiene versión, no se crea otra.
+      - name: Calcular la versión
+        id: version
+        run: |
+          actual=$(git tag --points-at HEAD --list 'v*' | head -n 1)
+          if [ -n "$actual" ]; then
+            echo "El commit ya está registrado como $actual."
+            echo "version=" >> "$GITHUB_OUTPUT"
+          else
+            version=$(git tag --list 'v*' | python3 scripts/version_estable.py)
+            echo "Nueva versión estable: $version"
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+          fi
+      # La huella del modelo acompaña a la release para verificar después qué modelo validó esta versión.
+      - name: Publicar la release
+        if: steps.version.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          huella=security/vulnminer/modelos/vulnminer.joblib.sha256
+          notas="Versión integrada en main desde test con todos los controles obligatorios en verde."
+          notas+=$'\n\n'"Huella SHA256 del modelo de análisis: \`$(cut -d ' ' -f 1 "$huella")\`"
+          gh release create "$VERSION" "$huella" --target "$GITHUB_SHA" --title "Versión estable $VERSION" \
+            --notes "$notas" --generate-notes
