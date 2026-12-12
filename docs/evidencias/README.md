@@ -41,7 +41,7 @@ Los PR de demostración de E02/E10, E03, E04, E05, E08 y E09 se cierran sin merg
 # EXX · <escenario>
 
 **Resultado esperado (Tabla 3):** <texto del enunciado>
-**Fecha:** <dd/mm/aaaa> · **Responsable:** <integrante>
+**Fecha:** <dd/mm/aaaa>
 
 ## Cómo se ejecutó
 
