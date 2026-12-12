@@ -30,11 +30,16 @@ def cargar_reporte(ruta: Path) -> dict | None:
     return reporte if isinstance(reporte, dict) else None
 
 
+def una_linea(valor: object) -> str:
+    """Texto en una sola línea: un salto de línea podría romper la tabla o inyectar comandos de GitHub Actions."""
+    return " ".join(str(valor).split())
+
+
 def celda(valor: object) -> str:
     """Texto seguro dentro de una tabla Markdown: los nombres de rama y de archivo los controla el autor del PR."""
     if valor is None or valor == "":
         return "—"
-    texto = html.escape(" ".join(str(valor).split()), quote=False)
+    texto = html.escape(una_linea(valor), quote=False)
     for caracter in MARKDOWN:
         texto = texto.replace(caracter, "\\" + caracter)
     return texto
@@ -43,6 +48,12 @@ def celda(valor: object) -> str:
 def objeto(valor: object) -> dict:
     """El valor si es un diccionario; si no, uno vacío (el reporte puede venir incompleto o mal formado)."""
     return valor if isinstance(valor, dict) else {}
+
+
+def hallazgos_del_reporte(reporte: dict) -> list[dict]:
+    """Los hallazgos bien formados del reporte (descarta los que no son objetos)."""
+    lista = reporte.get("hallazgos")
+    return [h for h in lista if isinstance(h, dict)] if isinstance(lista, list) else []
 
 
 def tabla(encabezados: list[str], filas: list[list[str]]) -> list[str]:
@@ -104,8 +115,7 @@ def generar_resumen(reporte: dict | None, codigo: str) -> str:
     lineas += ["", "### Hallazgos por severidad", ""]
     lineas += tabla(list(SEVERIDADES), [[celda(por_severidad.get(s, 0)) for s in SEVERIDADES]])
 
-    lista = reporte.get("hallazgos")
-    hallazgos = [h for h in lista if isinstance(h, dict)] if isinstance(lista, list) else []
+    hallazgos = hallazgos_del_reporte(reporte)
     if hallazgos:
         lineas += ["", "### Hallazgos", ""]
         encabezados = ["ID", "Severidad", "Categoría", "Microservicio", "Archivo:línea", "Confianza", "Bloquea"]

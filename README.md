@@ -40,8 +40,8 @@ No empieces ninguna tarea hasta que `verificar_entorno.py` termine con código 0
 | Microservicio `productos` | `services/productos/` | Python · FastAPI | ✅ T2.2 |
 | Microservicio `pedidos` | `services/pedidos/` | JavaScript · Express | ✅ T2.3 |
 | Pruebas e2e entre servicios | `scripts/e2e.py` | Python · Docker Compose | ✅ T2.4 |
-| Pipeline | `.github/workflows/` | GitHub Actions | ✅ T3.1–T3.2 · 🔄 T3.3 (PR en revisión) · ⬜ T3.4–T3.6 |
-| Notificaciones | `scripts/notificar_telegram.py` | Telegram Bot API | ⬜ T3.4 |
+| Pipeline | `.github/workflows/` | GitHub Actions | ✅ T3.1–T3.3 · 🔄 T3.4 (PR en revisión) · ⬜ T3.5–T3.6 |
+| Notificaciones | `scripts/notificar_telegram.py` | Telegram Bot API | 🔄 T3.4 (PR en revisión) |
 
 El estado oficial de cada tarea (✅ solo cuando su PR está mergeado en `dev`) está en
 [`docs/PLAN.md`](docs/PLAN.md#resumen-y-estado).
@@ -56,6 +56,11 @@ El job `analisis-vulnminer` analiza los archivos que cambia el PR (`git diff` co
 con código 1 (vulnerabilidades) o 2 (error del análisis), publica el reporte JSON y HTML como artefacto durante 30 días
 y deja el resumen en el *Job Summary* del run. El motor y la huella del modelo salen siempre de la rama destino (o de `dev`), nunca del PR; el modelo del PR se
 verifica contra esa huella antes de cargarlo.
+
+Si el análisis bloquea el PR, el job `notificar-telegram` avisa al grupo del equipo con los diez datos de la sección
+4.5 del enunciado (repositorio, desarrollador, commit, PR, ramas, microservicios, cantidad, categorías y severidades,
+estado y enlace al run), sin fragmentos de código. Usa los secretos `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID`; si
+Telegram falla, el error queda como advertencia en el log y el merge sigue bloqueado igual.
 
 | Base del PR | Pruebas por servicio | Pruebas entre servicios |
 |---|---|---|
