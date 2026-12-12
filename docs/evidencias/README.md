@@ -14,7 +14,7 @@ la sección 6 del enunciado pide además como evidencia explícita.
 | E06 | dev → test con controles exitosos | Promoción habilitada | ✓ | E06.md | ⬜ |
 | E07 | test → main con controles exitosos | Integración final habilitada | ✓ | E07.md | ⬜ |
 | E08 | Fallo durante la ejecución del modelo | Bloqueo preventivo del merge | ✓ | [E08.md](E08.md) | ✅ |
-| E09 | Fallo durante las pruebas automatizadas | Integración bloqueada | | E09.md | ⬜ |
+| E09 | Fallo durante las pruebas automatizadas | Integración bloqueada | | [E09.md](E09.md) | ✅ |
 | E10 | Corrección de vulnerabilidades y nuevo commit | Nueva ejecución del pipeline | ✓ | [E10.md](E10.md) | ✅ |
 | E11 | Push directo a una rama protegida | Operación rechazada | | [E11.md](E11.md) | ✅ |
 | E12 | Fallo en el envío a Telegram | Error registrado sin modificar el bloqueo del merge | | E12.md | ⬜ |
