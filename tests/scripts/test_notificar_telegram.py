@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import subprocess
 import sys
 import urllib.error
@@ -113,6 +114,23 @@ def test_un_error_del_analisis_muestra_el_motivo_y_bloquea():
     assert "<b>Estado:</b> Integración bloqueada por un error del análisis" in mensaje
 
 
+def test_un_motivo_largo_se_recorta():
+    datos = reporte([], resultado_general="ERROR", error="git diff falló: " + "x" * 5000)
+    mensaje = notificar_telegram.generar_mensaje(datos, contexto(), "2")
+
+    assert "x" * notificar_telegram.MAXIMO_MOTIVO not in mensaje
+    assert "…" in mensaje
+    assert len(mensaje) < 1500
+
+
+def test_con_vulnerabilidades_y_sin_reporte_no_lo_presenta_como_error():
+    mensaje = notificar_telegram.generar_mensaje(None, contexto(), "1")
+
+    assert "Se detectaron vulnerabilidades, pero el reporte no está disponible" in mensaje
+    assert "no pudo completarse" not in mensaje
+    assert "<b>Estado:</b> Integración rechazada" in mensaje
+
+
 def test_sin_reporte_usa_los_datos_del_evento():
     mensaje = notificar_telegram.generar_mensaje(None, contexto(), "")
 
@@ -215,7 +233,8 @@ def test_un_error_inesperado_no_cambia_el_resultado(monkeypatch, capsys, tmp_pat
 def test_sin_secretos_registra_el_aviso_y_termina_en_cero(tmp_path):
     ruta = tmp_path / "analisis.json"
     ruta.write_text(json.dumps(reporte([hallazgo(1)])), encoding="utf-8")
-    entorno = {"PATH": "", "PYTHONIOENCODING": "utf-8"}
+    entorno = {k: v for k, v in os.environ.items() if not k.startswith("TELEGRAM_")}
+    entorno["PYTHONIOENCODING"] = "utf-8"
 
     resultado = subprocess.run(
         [sys.executable, str(CARPETA_SCRIPTS / "notificar_telegram.py"), str(ruta), "--codigo", "1"],

@@ -8,10 +8,6 @@ on:
 permissions:
   contents: read
 
-# Lo publica analisis-vulnminer y lo descarga notificar-telegram.
-env:
-  REPORTE_VULNMINER: reporte-vulnminer-pr${{ github.event.pull_request.number }}-intento${{ github.run_attempt }}
-
 # Un commit nuevo cancela la ejecución anterior del mismo PR. Editar el título o la descripción (edited) no la
 # cancela: la nueva ejecución espera a que termine la que está en curso.
 concurrency:
@@ -175,9 +171,13 @@ jobs:
     needs: validar-ramas
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # Para los jobs que dependen del análisis (notificación y validación final).
+    env:
+      REPORTE_VULNMINER: reporte-vulnminer-pr${{ github.event.pull_request.number }}-intento${{ github.run_attempt }}
+    # Para los jobs que dependen del análisis (notificación y validación final). El nombre del artefacto sale de aquí y
+    # no se recalcula: si solo se re-ejecuta la notificación, el número de intento ya no coincide.
     outputs:
       codigo: ${{ steps.analisis.outputs.codigo }}
+      reporte: ${{ env.REPORTE_VULNMINER }}
     steps:
       # Historial completo: vulnminer compara la rama destino con el PR mediante git diff.
       - name: Descargar el código del PR con su historial
@@ -260,10 +260,14 @@ jobs:
 
   # Sección 4.5: avisa al grupo de Telegram cuando el análisis bloquea el PR (vulnerabilidades o error). El bloqueo no
   # depende de este job: lo marca analisis-vulnminer, y un fallo de Telegram solo queda como advertencia (E12).
+  # No avisa si vulnminer aprobó (código 0) y falló un paso posterior, ni cuando solo se edita el título o la
+  # descripción del PR (edited): el mismo commit ya se notificó.
   notificar-telegram:
     name: notificar-telegram
     needs: analisis-vulnminer
-    if: always() && needs.analisis-vulnminer.result == 'failure'
+    if: >-
+      always() && needs.analisis-vulnminer.result == 'failure'
+      && needs.analisis-vulnminer.outputs.codigo != '0' && github.event.action != 'edited'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     continue-on-error: true
@@ -281,7 +285,7 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: ${{ env.REPORTE_VULNMINER }}
+          name: ${{ needs.analisis-vulnminer.outputs.reporte }}
           path: ${{ runner.temp }}/reportes
       # Las credenciales (GitHub Secrets, 4.5.2) solo existen en este paso.
       - name: Enviar la notificación a Telegram

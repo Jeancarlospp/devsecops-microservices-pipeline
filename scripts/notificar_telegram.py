@@ -25,6 +25,7 @@ from resumen_analisis import SEVERIDADES, cargar_reporte, hallazgos_del_reporte,
 API_TELEGRAM = "https://api.telegram.org"
 TIEMPO_LIMITE = 10
 MAXIMO_VULNERABILIDADES = 10
+MAXIMO_MOTIVO = 200
 ICONOS_SEVERIDAD = {"Crítica": "🔴", "Alta": "🟠", "Media": "🟡", "Baja": "🔵"}
 
 
@@ -76,8 +77,14 @@ def linea_vulnerabilidad(numero: int, hallazgo: dict) -> str:
 
 def resultados(reporte: dict | None, hallazgos: list[dict], codigo: str) -> list[str]:
     """Sección «Resultados del análisis»: cada vulnerabilidad con su categoría y severidad, o el motivo del error."""
+    if reporte is None and codigo == "1":
+        return ["⚠️ Se detectaron vulnerabilidades, pero el reporte no está disponible: consúltalo en GitHub Actions."]
     if codigo != "1" or reporte is None:
-        motivo = (reporte or {}).get("error") or "el análisis no generó un reporte válido"
+        # El motivo puede traer rutas o la salida de git: se recorta para no divulgar de más ni pasar el límite de
+        # Telegram (4096 caracteres).
+        motivo = una_linea(objeto(reporte).get("error") or "el análisis no generó un reporte válido")
+        if len(motivo) > MAXIMO_MOTIVO:
+            motivo = motivo[:MAXIMO_MOTIVO] + "…"
         return [f"⚠️ El análisis no pudo completarse (código {texto(codigo)}): {texto(motivo)}"]
     lineas = [linea_vulnerabilidad(n, h) for n, h in enumerate(hallazgos[:MAXIMO_VULNERABILIDADES], start=1)]
     if len(hallazgos) > MAXIMO_VULNERABILIDADES:

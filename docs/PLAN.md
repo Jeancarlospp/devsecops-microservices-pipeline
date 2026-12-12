@@ -382,7 +382,7 @@ Archivo principal: `.github/workflows/pipeline.yml`, disparado con `pull_request
   | `e2e` (`scripts/e2e.py` con Docker Compose) | omitido | ejecuta |
   | `pruebas-herramientas` (`security/tests` y `tests/scripts`) | ejecuta | ejecuta |
   | `analisis-vulnminer` (T3.3) | ejecuta | ejecuta |
-  | `notificar-telegram` (T3.4) | solo si `analisis-vulnminer` falla | solo si `analisis-vulnminer` falla |
+  | `notificar-telegram` (T3.4) | solo si el análisis bloquea | solo si el análisis bloquea |
 
   Si `validar-ramas` falla, todos los demás quedan omitidos.
 
@@ -443,7 +443,8 @@ Archivo principal: `.github/workflows/pipeline.yml`, disparado con `pull_request
 - **Criterios:** el mensaje se parece a la Figura 9 del enunciado; con `TELEGRAM_CHAT_ID` inválido el job registra el
   error y el merge sigue bloqueado (E12).
 - **Diseño:** el job `notificar-telegram` depende de `analisis-vulnminer` y se ejecuta solo cuando este falla (código 1
-  o 2, o si el job se cae antes del análisis). El script sale de `dev` como el validador (nunca del PR) y los secretos
+  o 2, o si el job se cae antes del análisis); no avisa si vulnminer aprobó y falló un paso posterior, ni al editar
+  solo el título o la descripción del PR (mismo commit, ya notificado). El script sale de `dev` como el validador (nunca del PR) y los secretos
   existen solo en el paso que envía. El mensaje no lleva fragmentos de código, rutas de archivos ni recomendaciones, y
   escapa el HTML de los datos que controla el autor del PR (ramas, nombres). Un fallo de Telegram queda como
   `::warning::` sin el token y el script termina en 0; el job además tiene `continue-on-error`. El bloqueo lo marca
