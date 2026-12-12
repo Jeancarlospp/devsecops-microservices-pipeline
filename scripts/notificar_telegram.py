@@ -4,17 +4,26 @@
 El mensaje sigue la Figura 9 del enunciado y lleva los diez campos obligatorios. No incluye fragmentos de código
 ni rutas de archivos: solo la clasificación de cada hallazgo. Los datos del PR salen del evento de GitHub Actions
 (``GITHUB_EVENT_PATH``) y los del análisis, del reporte de vulnminer.
+
+El envío usa HTTPS con tiempo límite y las credenciales ``TELEGRAM_BOT_TOKEN`` y ``TELEGRAM_CHAT_ID`` (GitHub Secrets,
+sección 4.5.2). Un fallo de Telegram solo se registra como advertencia y el script termina siempre en 0: el bloqueo
+del merge depende del job de análisis, no de la notificación.
 """
 
 from __future__ import annotations
 
 import argparse
 import html
+import json
 import os
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 from resumen_analisis import SEVERIDADES, cargar_reporte, objeto
 
+API_TELEGRAM = "https://api.telegram.org"
+TIEMPO_LIMITE = 10
 MAXIMO_VULNERABILIDADES = 10
 ICONOS_SEVERIDAD = {"Crítica": "🔴", "Alta": "🟠", "Media": "🟡", "Baja": "🔵"}
 
@@ -114,13 +123,66 @@ def generar_mensaje(reporte: dict | None, contexto: dict, codigo: str) -> str:
     return "\n".join(lineas)
 
 
+def una_linea(valor: object) -> str:
+    """Texto en una sola línea, para que un motivo no pueda cortar ni inyectar comandos de GitHub Actions."""
+    return " ".join(str(valor).split())
+
+
+def descripcion_http(error: urllib.error.HTTPError) -> str:
+    """Código HTTP y descripción que devuelve Telegram (por ejemplo «Bad Request: chat not found»)."""
+    try:
+        descripcion = objeto(json.loads(error.read())).get("description")
+    except (OSError, ValueError):
+        descripcion = None
+    return f"HTTP {error.code}" + (f": {descripcion}" if descripcion else "")
+
+
+def enviar(token: str, chat_id: str, mensaje: str) -> str | None:
+    """Envía el mensaje; devuelve None si Telegram lo aceptó o el motivo del fallo, nunca con el token."""
+    cuerpo = {"chat_id": chat_id, "text": mensaje, "parse_mode": "HTML", "disable_web_page_preview": True}
+    # La URL es siempre la constante HTTPS de Telegram: no hay esquemas file: ni personalizados.
+    solicitud = urllib.request.Request(  # noqa: S310
+        f"{API_TELEGRAM}/bot{token}/sendMessage",
+        data=json.dumps(cuerpo).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(solicitud, timeout=TIEMPO_LIMITE) as respuesta:  # noqa: S310
+            aceptado = objeto(json.loads(respuesta.read())).get("ok") is True
+        motivo = None if aceptado else "Telegram no confirmó el envío"
+    except urllib.error.HTTPError as error:
+        motivo = descripcion_http(error)
+    except urllib.error.URLError as error:
+        motivo = f"sin conexión con Telegram ({error.reason})"
+    except (TimeoutError, OSError, ValueError) as error:
+        motivo = f"sin respuesta válida de Telegram ({type(error).__name__})"
+    return una_linea(motivo.replace(token, "***")) if motivo else None
+
+
+def notificar(reporte: Path, codigo: str, entorno: dict[str, str]) -> str | None:
+    """Genera el mensaje, lo deja en el log y lo envía; devuelve el motivo si no se pudo enviar."""
+    mensaje = generar_mensaje(cargar_reporte(reporte), contexto_del_run(entorno), codigo)
+    print(mensaje)
+    token, chat_id = entorno.get("TELEGRAM_BOT_TOKEN", ""), entorno.get("TELEGRAM_CHAT_ID", "")
+    if not token or not chat_id:
+        return "faltan los secretos TELEGRAM_BOT_TOKEN o TELEGRAM_CHAT_ID"
+    return enviar(token, chat_id, mensaje)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("reporte", type=Path, help="ruta de analisis.json")
     parser.add_argument("--codigo", default="", help="código de salida de vulnminer")
     args = parser.parse_args()
-    mensaje = generar_mensaje(cargar_reporte(args.reporte), contexto_del_run(dict(os.environ)), args.codigo)
-    print(mensaje)
+    try:
+        motivo = notificar(args.reporte, args.codigo, dict(os.environ))
+    except Exception as error:  # noqa: BLE001 — la notificación nunca debe cambiar el resultado del pipeline
+        motivo = f"error inesperado al notificar ({type(error).__name__})"
+    if motivo:
+        print(f"::warning::No se pudo enviar la notificación a Telegram: {motivo}. El merge sigue bloqueado.")
+    else:
+        print("Notificación enviada a Telegram.")
     return 0
 
 
