@@ -40,7 +40,7 @@
 | T3.3 | Workflow: análisis con vulnminer y reportes | Jeancarlo | T1.5, T3.1 | ✅ |
 | T3.4 | Notificaciones por Telegram | Jeancarlo | T3.3 | ✅ |
 | T3.5 | Validación final hacia `main` y versión estable | Jeancarlo | T3.2, T3.3 | ✅ |
-| T3.6 | Rulesets, checks obligatorios y CODEOWNERS activos | Alexander | T3.2, T3.3, T3.5 | ⬜ |
+| T3.6 | Rulesets, checks obligatorios y CODEOWNERS activos | Alexander | T3.2, T3.3, T3.5 | ✅ |
 | F4 | Escenarios E01–E12 con evidencias | Todos | F1, F2, F3 | ⬜ |
 | F5 | README final, arquitectura, versión v1.0.0 y defensa | Todos | F4 | ⬜ |
 
@@ -527,6 +527,10 @@ al PR o al run, captura del resultado, artefacto o reporte, y captura de Telegra
 
 Los PRs de demostración de E02, E03, E04, E05, E08 y E09 **se cierran sin mergear** después de capturar la evidencia.
 
+**Orden acordado:** E11 y E03–E05 primero; luego E01, E02 → E10, E08, E09 y E12; **E06 y E07 al final, junto con F5**,
+porque cada integración en `main` crea una release y una sola promoción final deja la versión estable como `v1.0.0`.
+Plantilla y convenciones de capturas en `docs/evidencias/README.md`.
+
 ---
 
 ## F5 · Cierre
@@ -538,6 +542,7 @@ Los PRs de demostración de E02, E03, E04, E05, E08 y E09 **se cierran sin merge
 | Índice de evidencias | `docs/evidencias/README.md` | Alexander |
 | Promoción final dev → test → main y release `v1.0.0` | — | Jeancarlo |
 | Guía de defensa (cada integrante domina todo el flujo) | `docs/DEFENSA.md` | Jeancarlo |
+| Informe final en PDF (LaTeX) con los entregables 1–9 y los escenarios E01–E12, reutilizando las capturas de `docs/evidencias/img/` (acordado el 12/12) | `docs/informe/` | Todos |
 
 Commits: `docs(repo): ...` en ramas `feature/f5-<entregable>`.
 
