@@ -41,7 +41,7 @@
 | T3.4 | Notificaciones por Telegram | Jeancarlo | T3.3 | ✅ |
 | T3.5 | Validación final hacia `main` y versión estable | Jeancarlo | T3.2, T3.3 | ✅ |
 | T3.6 | Rulesets, checks obligatorios y CODEOWNERS activos | Alexander | T3.2, T3.3, T3.5 | ✅ |
-| F4 | Escenarios E01–E12 con evidencias | Todos | F1, F2, F3 | ⬜ |
+| F4 | Escenarios E01–E12 con evidencias | Todos | F1, F2, F3 | 🔄 10 de 12 (E06 y E07 con F5) |
 | F5 | README final, arquitectura, versión v1.0.0 y defensa | Todos | F4 | ⬜ |
 
 ### Cronograma
@@ -530,6 +530,9 @@ Los PRs de demostración de E02, E03, E04, E05, E08 y E09 **se cierran sin merge
 **Orden acordado:** E11 y E03–E05 primero; luego E01, E02 → E10, E08, E09 y E12; **E06 y E07 al final, junto con F5**,
 porque cada integración en `main` crea una release y una sola promoción final deja la versión estable como `v1.0.0`.
 Plantilla y convenciones de capturas en `docs/evidencias/README.md`.
+
+**Avance (12/12):** E01–E05 y E08–E12 ejecutados y documentados en `docs/evidencias/`; quedan E06 y E07, que se
+ejecutan con la promoción final de F5.
 
 ---
 
