@@ -3,7 +3,7 @@
 from collections.abc import Iterator
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Request
+from fastapi import APIRouter, Depends, Path, Query, Request
 from sqlalchemy.orm import Session
 
 from app.base_datos import MAXIMO_ENTERO_SQLITE
@@ -12,6 +12,8 @@ from app.repositorio import ProductosRepositorio
 from app.seguridad import SoloAdmin, SoloCliente
 
 IdProducto = Annotated[int, Path(gt=0, le=MAXIMO_ENTERO_SQLITE)]
+# Mismo límite que el nombre de un producto: no tiene sentido buscar un texto más largo.
+TextoBuscado = Annotated[str | None, Query(min_length=1, max_length=100)]
 
 
 def obtener_repositorio(peticion: Request) -> Iterator[ProductosRepositorio]:
@@ -26,8 +28,8 @@ rutas = APIRouter(prefix="/productos")
 
 
 @rutas.get("")
-def listar(repositorio: Repositorio) -> list[ProductoSalida]:
-    return [ProductoSalida.desde(p) for p in repositorio.listar()]
+def listar(repositorio: Repositorio, nombre: TextoBuscado = None) -> list[ProductoSalida]:
+    return [ProductoSalida.desde(p) for p in repositorio.listar(nombre)]
 
 
 @rutas.get("/{producto_id}")

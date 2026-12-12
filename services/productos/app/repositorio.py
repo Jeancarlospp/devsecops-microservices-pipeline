@@ -28,8 +28,13 @@ class ProductosRepositorio:
     def __init__(self, sesion: Session) -> None:
         self._sesion = sesion
 
-    def listar(self) -> list[Producto]:
-        return list(self._sesion.scalars(select(Producto).order_by(Producto.id)))
+    def listar(self, nombre: str | None = None) -> list[Producto]:
+        """Todos los productos, o solo los que contienen `nombre` (sin distinguir mayúsculas)."""
+        consulta = select(Producto).order_by(Producto.id)
+        if nombre:
+            # autoescape: un % o _ del texto buscado se compara literal, no como comodín de LIKE.
+            consulta = consulta.where(Producto.nombre.icontains(nombre, autoescape=True))
+        return list(self._sesion.scalars(consulta))
 
     def obtener(self, producto_id: int) -> Producto:
         producto = self._sesion.get(Producto, producto_id)
