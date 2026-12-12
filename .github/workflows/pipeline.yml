@@ -230,3 +230,11 @@ jobs:
             1) echo "::error::vulnminer detectó vulnerabilidades que incumplen la política: el merge queda bloqueado."; exit 1 ;;
             *) echo "::error::vulnminer no pudo completar el análisis (código $codigo): el merge queda bloqueado."; exit 1 ;;
           esac
+      # Evidencia del análisis (4.3, requisito 10): se publica también cuando hay hallazgos o el análisis falla.
+      - name: Publicar el reporte como artefacto
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reporte-vulnminer-pr${{ github.event.pull_request.number }}-intento${{ github.run_attempt }}
+          path: ${{ runner.temp }}/reportes/
+          retention-days: 30
