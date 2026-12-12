@@ -18,7 +18,8 @@ protegidas.
 ## Ruleset activo
 
 El ruleset de tipo **branch** se aplica a `dev`, `test` y `main`, con enforcement **Active**. La lista de bypass está
-vacía; la API informa `current_user_can_bypass: never` para la cuenta que hizo la consulta.
+vacía (`"bypass_actors": []` en la exportación) y la API informa `current_user_can_bypass: never` también para el
+administrador del repositorio: nadie puede saltarse las reglas.
 
 Exige estas reglas:
 
@@ -34,6 +35,20 @@ Exige estas reglas:
 La política de checks no exige que la rama de destino esté actualizada con la rama base (`strict_required_status_checks_policy`
 es `false`); el flujo de promoción y la validación final comprueban la procedencia y el estado de la rama.
 
+## Cumplimiento de las políticas de la sección 4.2
+
+| # | Política del enunciado | Cómo se cumple | Evidencia |
+|---|---|---|---|
+| 1 | Prohibir el `push` directo a `dev`, `test` y `main` | Regla *pull_request*: toda actualización de una rama protegida pasa por un PR; *non_fast_forward* impide el force push | E11 |
+| 2 | Integrar solo mediante Pull Request | Regla *pull_request* con una aprobación y solo merge commit | Todos los PR |
+| 3 | Ejecución exitosa obligatoria de los controles de seguridad | Check obligatorio `control-seguridad`, que exige el éxito de cada control de la Tabla 2 | E02, E08, E09 |
+| 4 | Validar automáticamente origen y destino | Check obligatorio `validar-ramas` (`scripts/validar_ramas.py`, ejecutado desde `dev`) | E03, E04, E05 |
+| 5 | Impedir que se omitan etapas del flujo | `validar-ramas` solo acepta `feature/*` → `dev` → `test` → `main`; hacia `main`, `validacion-final` exige el último commit de `test` | E05, E07 |
+| 6 | Impedir que usuarios no autorizados omitan los controles | Bypass vacío (ni el administrador puede saltarlo) y checks aceptados solo desde la app GitHub Actions (`integration_id` 15368) | Exportación del ruleset |
+| 7 | Controles como verificaciones obligatorias en rulesets | Regla *required_status_checks* con `validar-ramas` y `control-seguridad` | Exportación del ruleset |
+| 8 | Volver a ejecutar los controles con cada commit nuevo | El pipeline se dispara con `synchronize`; las aprobaciones anteriores se descartan y debe aprobar alguien distinto del último push | E10 |
+| 9 | Proteger el pipeline y el modelo contra cambios no autorizados | CODEOWNERS en `.github/`, `security/` y `scripts/` con revisión obligatoria de un dueño; los scripts de control salen de `dev` y la huella SHA256 del modelo se verifica en el análisis y en la validación final | E08 |
+
 ## Dueños de código
 
 `.github/CODEOWNERS` asigna `@Jeancarlospp` como dueño general. Las rutas críticas (`.github/`, `security/`, `scripts/`
@@ -43,15 +58,16 @@ CODEOWNERS exigida, las rutas críticas requieren una aprobación de alguno de s
 
 ## Cómo comprobar la configuración
 
-La copia versionada se obtiene con:
+La copia versionada se obtiene con el comando siguiente, desde una cuenta administradora (para las demás cuentas
+GitHub omite `bypass_actors`):
 
-```powershell
+```bash
 gh api repos/Jeancarlospp/devsecops-microservices-pipeline/rulesets/29140584
 ```
 
-Para revisar los checks de un PR, abrir la sección **Checks**. Para comprobar que una rama está protegida, el envío
-directo debe ser rechazado por GitHub; no se debe ejecutar una prueba de push contra `dev`, `test` o `main` porque
-sería un intento real de modificar una rama compartida.
+Para revisar los checks de un PR, abrir la sección **Checks**. La protección contra el push directo se demuestra con
+el escenario E11: `git push origin <rama>:dev` debe ser rechazado por GitHub con un error de reglas del repositorio.
+El intento es seguro, porque el ruleset lo rechaza antes de modificar la rama, y ese rechazo es la evidencia.
 
 La validación final hacia `main` consulta las reglas de `dev`, `test` y `main` y falla si falta un check obligatorio,
 la revisión de Code Owners, la protección contra borrado o el bloqueo de force push.
