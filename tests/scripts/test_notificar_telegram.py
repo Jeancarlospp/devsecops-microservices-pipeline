@@ -147,10 +147,6 @@ def test_el_contexto_sale_del_evento_del_pull_request(tmp_path):
     assert datos == contexto(desarrollador="josu4ss", pull_request=7, commit="abc1234def", rama_origen="feature/x")
 
 
-class RespuestaFalsa(io.BytesIO):
-    pass
-
-
 def simular_urlopen(monkeypatch, resultado) -> list:
     llamadas = []
 
@@ -158,7 +154,7 @@ def simular_urlopen(monkeypatch, resultado) -> list:
         llamadas.append((solicitud, timeout))
         if isinstance(resultado, BaseException):
             raise resultado
-        return RespuestaFalsa(json.dumps(resultado).encode("utf-8"))
+        return io.BytesIO(json.dumps(resultado).encode("utf-8"))
 
     monkeypatch.setattr(notificar_telegram.urllib.request, "urlopen", urlopen)
     return llamadas

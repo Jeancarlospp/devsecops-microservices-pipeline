@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+# Lo publica analisis-vulnminer y lo descarga notificar-telegram.
+env:
+  REPORTE_VULNMINER: reporte-vulnminer-pr${{ github.event.pull_request.number }}-intento${{ github.run_attempt }}
+
 # Un commit nuevo cancela la ejecución anterior del mismo PR. Editar el título o la descripción (edited) no la
 # cancela: la nueva ejecución espera a que termine la que está en curso.
 concurrency:
@@ -238,7 +242,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: reporte-vulnminer-pr${{ github.event.pull_request.number }}-intento${{ github.run_attempt }}
+          name: ${{ env.REPORTE_VULNMINER }}
           path: ${{ runner.temp }}/reportes/
           retention-days: 30
       # El resumen también sale de la rama destino (o de dev) para que el PR no pueda mostrar uno falso; solo se usa
@@ -271,25 +275,18 @@ jobs:
         with:
           ref: dev
           persist-credentials: false
-          sparse-checkout: |
-            scripts/notificar_telegram.py
-            scripts/resumen_analisis.py
-          sparse-checkout-cone-mode: false
+          sparse-checkout: scripts
       # Si el análisis falló antes de generar el reporte no hay artefacto; el mensaje usa entonces los datos del evento.
       - name: Descargar el reporte del análisis
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: reporte-vulnminer-pr${{ github.event.pull_request.number }}-intento${{ github.run_attempt }}
+          name: ${{ env.REPORTE_VULNMINER }}
           path: ${{ runner.temp }}/reportes
-      - name: Preparar Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
       # Las credenciales (GitHub Secrets, 4.5.2) solo existen en este paso.
       - name: Enviar la notificación a Telegram
         env:
           CODIGO: ${{ needs.analisis-vulnminer.outputs.codigo }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python scripts/notificar_telegram.py "$RUNNER_TEMP/reportes/analisis.json" --codigo "$CODIGO"
+        run: python3 scripts/notificar_telegram.py "$RUNNER_TEMP/reportes/analisis.json" --codigo "$CODIGO"
