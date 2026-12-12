@@ -13,9 +13,13 @@ jobs:
     name: validar-ramas
     runs-on: ubuntu-latest
     steps:
-      - name: Descargar el validador
+      # El validador sale de dev (código ya revisado), no del PR: modificar scripts/validar_ramas.py en el PR no cambia
+      # el resultado. Se usa dev y no la rama destino porque test y main reciben el script solo al promoverse.
+      # Un PR aún puede editar este workflow; eso lo frenan la aprobación obligatoria y CODEOWNERS en .github/.
+      - name: Descargar el validador de la rama dev
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: dev
           persist-credentials: false
           sparse-checkout: scripts/validar_ramas.py
           sparse-checkout-cone-mode: false
