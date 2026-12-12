@@ -30,7 +30,7 @@ class ProductosRepositorio:
 
     def listar(self, nombre: str | None = None) -> list[Producto]:
         """Todos los productos, o solo los que contienen `nombre` (sin distinguir mayúsculas)."""
-        consulta = select(Producto).order_by(Producto.id)
+        consulta = select(Producto).order_by(Producto.nombre)
         if nombre:
             # autoescape: un % o _ del texto buscado se compara literal, no como comodín de LIKE.
             consulta = consulta.where(Producto.nombre.icontains(nombre, autoescape=True))
