@@ -19,6 +19,8 @@ from validar_ramas import leer_ramas
 Verificacion = tuple[str, bool, str]
 # Jobs de pruebas de pipeline.yml que deben terminar bien antes de integrar en main (Tabla 2, columna MAIN).
 JOBS_DE_PRUEBAS = ("build-pruebas", "e2e", "pruebas-herramientas")
+RAMAS_PROTEGIDAS = ("dev", "test", "main")
+CHECKS_OBLIGATORIOS = ("validar-ramas", "control-seguridad")
 
 
 def commit_del_pr(evento: Path) -> str | None:
@@ -86,6 +88,51 @@ def verificar_reporte(reporte: dict | None, commit: str | None) -> Verificacion:
     return control, True, f"APROBADO sin hallazgos en {archivos} archivos (política «cualquiera»)"
 
 
+def incumplimientos(reglas: object) -> list[str]:
+    """Políticas de la sección 4.2 que faltan en las reglas activas de una rama (API rules/branches)."""
+    reglas = [objeto(r) for r in reglas] if isinstance(reglas, list) else []
+
+    def parametros(tipo: str) -> list[dict]:
+        return [objeto(r.get("parameters")) for r in reglas if r.get("type") == tipo]
+
+    faltan = []
+    if not any(r.get("type") == "deletion" for r in reglas):
+        faltan.append("bloqueo del borrado")
+    if not any(r.get("type") == "non_fast_forward" for r in reglas):
+        faltan.append("bloqueo del force push")
+    revisiones = parametros("pull_request")
+    aprobaciones = [p.get("required_approving_review_count") for p in revisiones]
+    if not any(isinstance(n, int) and n >= 1 for n in aprobaciones):
+        faltan.append("PR con al menos una aprobación")
+    if not any(p.get("require_code_owner_review") is True for p in revisiones):
+        faltan.append("revisión de CODEOWNERS")
+    checks = [c for p in parametros("required_status_checks") for c in p.get("required_status_checks") or []]
+    contextos = {objeto(c).get("context") for c in checks}
+    faltan += [f"check obligatorio {check}" for check in CHECKS_OBLIGATORIOS if check not in contextos]
+    return faltan
+
+
+def verificar_politicas(carpeta: Path) -> Verificacion:
+    """Cumplimiento de las políticas de protección de ramas (5.6, paso 4) en dev, test y main."""
+    control = "Políticas de protección de ramas"
+    problemas = []
+    for rama in RAMAS_PROTEGIDAS:
+        try:
+            reglas = json.loads((carpeta / f"reglas-{rama}.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            problemas.append(f"{rama}: no se pudieron consultar sus reglas")
+            continue
+        if faltan := incumplimientos(reglas):
+            problemas.append(f"{rama}: falta {', '.join(faltan)}")
+    if problemas:
+        return control, False, "; ".join(problemas)
+    return (
+        control,
+        True,
+        "dev, test y main: solo PR con aprobación y CODEOWNERS, checks obligatorios, sin borrado ni force push",
+    )
+
+
 def resumen(verificaciones: list[Verificacion]) -> str:
     filas = [[celda(control), "✅" if ok else "❌", celda(detalle)] for control, ok, detalle in verificaciones]
     aprobado = all(ok for _, ok, _ in verificaciones)
@@ -102,6 +149,7 @@ def main() -> int:
     parser.add_argument("--huella", type=Path, required=True, help="huella SHA256 de confianza del modelo")
     parser.add_argument("--reporte", type=Path, required=True, help="analisis.json del análisis completo")
     parser.add_argument("--pruebas", default="{}", help="resultado de los jobs de pruebas: toJSON(needs)")
+    parser.add_argument("--reglas", type=Path, required=True, help="carpeta con reglas-<rama>.json de la API")
     args = parser.parse_args()
     try:
         resultados = objeto(json.loads(args.pruebas))
@@ -113,6 +161,7 @@ def main() -> int:
         verificar_pruebas(resultados),
         verificar_reporte(cargar_reporte(args.reporte), commit_del_pr(args.evento)),
         verificar_modelo(args.modelo, args.huella),
+        verificar_politicas(args.reglas),
     ]
     sys.stdout.write(resumen(verificaciones))
     fallidas = [(control, detalle) for control, ok, detalle in verificaciones if not ok]
