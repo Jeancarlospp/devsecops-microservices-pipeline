@@ -8,6 +8,12 @@ on:
 permissions:
   contents: read
 
+# Sin shell explícito, GitHub ejecuta los pasos con «bash -e» sin pipefail y el fallo de un comando antes de un «|»
+# (por ejemplo, un control que termina en 1 antes de tee) no haría fallar el paso. «shell: bash» usa -eo pipefail.
+defaults:
+  run:
+    shell: bash
+
 # Un commit nuevo cancela la ejecución anterior del mismo PR. Editar el título o la descripción (edited) no la
 # cancela: la nueva ejecución espera a que termine la que está en curso.
 concurrency:
