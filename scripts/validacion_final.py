@@ -13,19 +13,29 @@ import json
 import sys
 from pathlib import Path
 
-from resumen_analisis import celda, tabla, una_linea
+from resumen_analisis import cargar_reporte, celda, objeto, tabla, una_linea
 from validar_ramas import leer_ramas
 
 Verificacion = tuple[str, bool, str]
+# Jobs de pruebas de pipeline.yml que deben terminar bien antes de integrar en main (Tabla 2, columna MAIN).
+JOBS_DE_PRUEBAS = ("build-pruebas", "e2e", "pruebas-herramientas")
+
+
+def commit_del_pr(evento: Path) -> str | None:
+    """Último commit del PR según el evento, o None si no se puede leer."""
+    cabeza = objeto(objeto(objeto(cargar_reporte(evento)).get("pull_request")).get("head"))
+    return cabeza.get("sha") if isinstance(cabeza.get("sha"), str) else None
 
 
 def verificar_procedencia(evento: Path, punta_test: str) -> Verificacion:
     """Hacia main solo se integra test (5.6, paso 1), del mismo repositorio y en su último commit."""
     control = "Procedencia (validación de origen)"
+    cabeza = commit_del_pr(evento)
     try:
         origen, destino, mismo_repositorio = leer_ramas(evento)
-        cabeza = json.loads(evento.read_text(encoding="utf-8"))["pull_request"]["head"]["sha"]
     except (OSError, KeyError, TypeError, ValueError):
+        cabeza = None
+    if cabeza is None:
         return control, False, "el evento del PR no tiene ramas, repositorios y commit válidos"
     if (origen, destino, mismo_repositorio) != ("test", "main", True):
         return control, False, f"{origen} → {destino}: hacia main solo se integra test del mismo repositorio"
@@ -47,6 +57,35 @@ def verificar_modelo(modelo: Path, huella: Path) -> Verificacion:
     return control, True, f"SHA256 {real[:12]}… igual a la huella de confianza"
 
 
+def verificar_pruebas(resultados: dict) -> Verificacion:
+    """Resultado de las pruebas automatizadas (5.6, paso 3): todas las de la columna MAIN de la Tabla 2."""
+    control = "Pruebas automatizadas"
+    fallidas = [job for job in JOBS_DE_PRUEBAS if objeto(resultados.get(job)).get("result") != "success"]
+    if fallidas:
+        return control, False, "sin éxito: " + ", ".join(fallidas)
+    return control, True, "unitarias, integración, API, autenticación, e2e y herramientas superadas"
+
+
+def verificar_reporte(reporte: dict | None, commit: str | None) -> Verificacion:
+    """Control final de seguridad (5.6, paso 2): vulnminer aprobó el proyecto completo de este mismo commit."""
+    control = "Análisis de seguridad del proyecto completo"
+    if reporte is None:
+        return control, False, "no se encontró el reporte del análisis"
+    problemas = []
+    if reporte.get("resultado_general") != "APROBADO":
+        problemas.append(f"resultado {reporte.get('resultado_general')}")
+    if reporte.get("alcance") != "proyecto completo":
+        problemas.append(f"alcance «{reporte.get('alcance')}» en lugar del proyecto completo")
+    if reporte.get("politica") != "cualquiera":
+        problemas.append(f"política «{reporte.get('politica')}» más permisiva que «cualquiera»")
+    if not commit or reporte.get("commit") != commit:
+        problemas.append("el reporte corresponde a otro commit")
+    if problemas:
+        return control, False, "; ".join(problemas)
+    archivos = objeto(reporte.get("resumen")).get("archivos_analizados")
+    return control, True, f"APROBADO sin hallazgos en {archivos} archivos (política «cualquiera»)"
+
+
 def resumen(verificaciones: list[Verificacion]) -> str:
     filas = [[celda(control), "✅" if ok else "❌", celda(detalle)] for control, ok, detalle in verificaciones]
     aprobado = all(ok for _, ok, _ in verificaciones)
@@ -61,10 +100,18 @@ def main() -> int:
     parser.add_argument("--punta-test", required=True, help="último commit de la rama test (git rev-parse)")
     parser.add_argument("--modelo", type=Path, required=True, help="modelo del PR (vulnminer.joblib)")
     parser.add_argument("--huella", type=Path, required=True, help="huella SHA256 de confianza del modelo")
+    parser.add_argument("--reporte", type=Path, required=True, help="analisis.json del análisis completo")
+    parser.add_argument("--pruebas", default="{}", help="resultado de los jobs de pruebas: toJSON(needs)")
     args = parser.parse_args()
+    try:
+        resultados = objeto(json.loads(args.pruebas))
+    except ValueError:
+        resultados = {}
 
     verificaciones = [
         verificar_procedencia(args.evento, args.punta_test),
+        verificar_pruebas(resultados),
+        verificar_reporte(cargar_reporte(args.reporte), commit_del_pr(args.evento)),
         verificar_modelo(args.modelo, args.huella),
     ]
     sys.stdout.write(resumen(verificaciones))
