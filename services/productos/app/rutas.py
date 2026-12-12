@@ -30,6 +30,11 @@ def listar(repositorio: Repositorio) -> list[ProductoSalida]:
     return [ProductoSalida.desde(p) for p in repositorio.listar()]
 
 
+@rutas.get("/buscar")
+def buscar(descripcion: str, repositorio: Repositorio) -> list[ProductoSalida]:
+    return [ProductoSalida.desde(p) for p in repositorio.buscar_por_descripcion(descripcion)]
+
+
 @rutas.get("/{producto_id}")
 def obtener(producto_id: IdProducto, repositorio: Repositorio) -> ProductoSalida:
     return ProductoSalida.desde(repositorio.obtener(producto_id))

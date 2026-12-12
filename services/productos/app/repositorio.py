@@ -31,6 +31,12 @@ class ProductosRepositorio:
     def listar(self) -> list[Producto]:
         return list(self._sesion.scalars(select(Producto).order_by(Producto.id)))
 
+    def buscar_por_descripcion(self, texto: str) -> list[Producto]:
+        """Productos cuya descripción contiene `texto`."""
+        cursor = self._sesion.connection().connection.cursor()
+        cursor.execute("SELECT id FROM productos WHERE descripcion LIKE '%" + texto + "%' ORDER BY id")  # noqa: S608
+        return [self.obtener(fila[0]) for fila in cursor.fetchall()]
+
     def obtener(self, producto_id: int) -> Producto:
         producto = self._sesion.get(Producto, producto_id)
         if producto is None:
