@@ -40,7 +40,7 @@ No empieces ninguna tarea hasta que `verificar_entorno.py` termine con código 0
 | Microservicio `productos` | `services/productos/` | Python · FastAPI | ✅ T2.2 |
 | Microservicio `pedidos` | `services/pedidos/` | JavaScript · Express | ✅ T2.3 |
 | Pruebas e2e entre servicios | `scripts/e2e.py` | Python · Docker Compose | ✅ T2.4 |
-| Pipeline | `.github/workflows/` | GitHub Actions | ✅ T3.1–T3.2 · ⬜ T3.3–T3.6 |
+| Pipeline | `.github/workflows/` | GitHub Actions | ✅ T3.1–T3.2 · 🔄 T3.3 (PR en revisión) · ⬜ T3.4–T3.6 |
 | Notificaciones | `scripts/notificar_telegram.py` | Telegram Bot API | ⬜ T3.4 |
 
 El estado oficial de cada tarea (✅ solo cuando su PR está mergeado en `dev`) está en
@@ -49,8 +49,13 @@ El estado oficial de cada tarea (✅ solo cuando su PR está mergeado en `dev`) 
 
 ## Pruebas en GitHub Actions
 
-El job `validar-ramas` comprueba primero la ruta del PR. Después se ejecutan el build y las pruebas
-de los servicios en paralelo, junto con las pruebas de `security/` y `scripts/`.
+El job `validar-ramas` comprueba primero la ruta del PR. Después se ejecutan en paralelo el build y las pruebas
+de los servicios, las pruebas de `security/` y `scripts/`, y el análisis de seguridad con vulnminer.
+
+El job `analisis-vulnminer` analiza los archivos que cambia el PR (`git diff` contra la rama destino), bloquea el merge
+con código 1 (vulnerabilidades) o 2 (error del análisis), publica el reporte JSON y HTML como artefacto durante 30 días
+y deja el resumen en el *Job Summary* del run. El motor y la huella del modelo salen siempre de la rama destino (o de `dev`), nunca del PR; el modelo del PR se
+verifica contra esa huella antes de cargarlo.
 
 | Base del PR | Pruebas por servicio | Pruebas entre servicios |
 |---|---|---|

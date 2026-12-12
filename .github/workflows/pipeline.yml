@@ -165,3 +165,91 @@ jobs:
           security/.venv/bin/python -m pip install -r security/requirements-dev.txt
       - name: Ejecutar las pruebas del motor y los scripts
         run: security/.venv/bin/python -m pytest -q security/tests tests/scripts
+
+  analisis-vulnminer:
+    name: analisis-vulnminer
+    needs: validar-ramas
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Para los jobs que dependen del análisis (notificación y validación final).
+    outputs:
+      codigo: ${{ steps.analisis.outputs.codigo }}
+    steps:
+      # Historial completo: vulnminer compara la rama destino con el PR mediante git diff.
+      - name: Descargar el código del PR con su historial
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # El motor (código, dependencias y huella del modelo) sale de la rama destino, o de dev si la rama destino aún no
+      # tiene security/ (primera promoción), y nunca del PR: un PR no puede debilitar el análisis que lo evalúa. El
+      # modelo sí es el del PR y el motor lo verifica contra la huella de confianza antes de cargarlo, así que un
+      # modelo alterado termina con código 2 (E08) aunque el PR también cambie la huella. Todo queda fuera del
+      # workspace, que controla el PR.
+      - name: Preparar el motor de confianza
+        env:
+          RAMA_DESTINO: ${{ github.base_ref }}
+        run: |
+          origen="origin/$RAMA_DESTINO"
+          git cat-file -e "$origen:security/vulnminer" 2>/dev/null || origen="origin/dev"
+          mkdir -p "$RUNNER_TEMP/confiable"
+          git archive "$origen" security | tar -x -C "$RUNNER_TEMP/confiable"
+          modelo="$RUNNER_TEMP/confiable/security/vulnminer/modelos/vulnminer.joblib"
+          # Si el PR borró el modelo, el motor lo informa como error de ejecución (código 2).
+          if [ -f security/vulnminer/modelos/vulnminer.joblib ]; then
+            cp security/vulnminer/modelos/vulnminer.joblib "$modelo"
+          else
+            rm -f "$modelo"
+          fi
+          echo "Motor, dependencias y huella de $origen; modelo del PR."
+      - name: Preparar Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            security/requirements.txt
+            security/requirements-dev.txt
+      - name: Instalar el motor de análisis
+        env:
+          CARPETA_MOTOR: ${{ runner.temp }}/confiable/security
+        run: |
+          python -m venv "$RUNNER_TEMP/motor"
+          "$RUNNER_TEMP/motor/bin/python" -m pip install -r "$CARPETA_MOTOR/requirements.txt"
+      # Tabla 1 del enunciado: 0 continúa; 1 (vulnerabilidades) y 2 (error del análisis) bloquean el merge.
+      # El código queda en la salida del paso para los pasos siguientes, que se ejecutan aunque este falle.
+      - name: Analizar los cambios del PR con vulnminer
+        id: analisis
+        working-directory: ${{ runner.temp }}/confiable/security
+        env:
+          RAMA_DESTINO: ${{ github.base_ref }}
+        run: |
+          "$RUNNER_TEMP/motor/bin/python" -m vulnminer scan "$GITHUB_WORKSPACE/services" \
+            --base "origin/$RAMA_DESTINO" --fail-on cualquiera --output "$RUNNER_TEMP/reportes" --max-console 50 \
+            && codigo=0 || codigo=$?
+          echo "codigo=$codigo" >> "$GITHUB_OUTPUT"
+          case "$codigo" in
+            0) echo "Sin vulnerabilidades bloqueantes." ;;
+            1) echo "::error::vulnminer detectó vulnerabilidades que incumplen la política: el merge queda bloqueado."; exit 1 ;;
+            *) echo "::error::vulnminer no pudo completar el análisis (código $codigo): el merge queda bloqueado."; exit 1 ;;
+          esac
+      # Evidencia del análisis (4.3, requisito 10): se publica también cuando hay hallazgos o el análisis falla.
+      - name: Publicar el reporte como artefacto
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reporte-vulnminer-pr${{ github.event.pull_request.number }}-intento${{ github.run_attempt }}
+          path: ${{ runner.temp }}/reportes/
+          retention-days: 30
+      # El resumen también sale de la rama destino (o de dev) para que el PR no pueda mostrar uno falso; solo se usa
+      # el del PR mientras ninguna de las dos lo tenga.
+      - name: Resumir el análisis en el Job Summary
+        if: always()
+        env:
+          CODIGO: ${{ steps.analisis.outputs.codigo }}
+          RAMA_DESTINO: ${{ github.base_ref }}
+        run: |
+          for origen in "origin/$RAMA_DESTINO" origin/dev HEAD; do
+            git show "$origen:scripts/resumen_analisis.py" > "$RUNNER_TEMP/resumen_analisis.py" 2>/dev/null && break
+          done
+          python3 "$RUNNER_TEMP/resumen_analisis.py" "$RUNNER_TEMP/reportes/analisis.json" --codigo "$CODIGO" >> "$GITHUB_STEP_SUMMARY"
