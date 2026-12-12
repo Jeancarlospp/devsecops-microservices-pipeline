@@ -23,6 +23,9 @@ CONTROLES = {
     "e2e": "Pruebas funcionales y de integración entre microservicios",
     "validacion-final": "Validación final de seguridad",
 }
+# Ramas destino en que un control no corresponde según la Tabla 2 (su condición if: lo omite a propósito). En
+# cualquier otro caso, un control omitido bloquea: por ejemplo, e2e omitido en un PR hacia main.
+NO_APLICA = {"e2e": {"dev"}, "validacion-final": {"dev", "test"}}
 
 
 def evaluar(resultados: dict, destino: str) -> list[tuple[str, str, bool]]:
@@ -30,7 +33,10 @@ def evaluar(resultados: dict, destino: str) -> list[tuple[str, str, bool]]:
     evaluacion = []
     for job in CONTROLES:
         resultado = objeto(resultados.get(job)).get("result") or "no ejecutado"
-        evaluacion.append((job, str(resultado), resultado == "success"))
+        if resultado == "skipped" and destino in NO_APLICA.get(job, ()):
+            evaluacion.append((job, f"no aplica hacia {destino}", True))
+        else:
+            evaluacion.append((job, str(resultado), resultado == "success"))
     return evaluacion
 
 
