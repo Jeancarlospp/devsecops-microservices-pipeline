@@ -18,13 +18,8 @@ from resumen_analisis import cargar_reporte, celda, objeto, tabla, una_linea
 from validar_ramas import leer_ramas, permite_integracion
 
 Verificacion = tuple[str, bool, str]
-# 5.6, paso 3: el job validacion-final solo se ejecuta si build-pruebas, e2e y pruebas-herramientas terminaron bien
-# (needs sin always()), así que llegar aquí ya prueba el resultado; control-seguridad lo vuelve a exigir.
-PRUEBAS_SUPERADAS = (
-    "Pruebas automatizadas",
-    True,
-    "unitarias, integración, API, autenticación, e2e y herramientas superadas (requisito para ejecutar este job)",
-)
+# Jobs de pruebas de pipeline.yml que deben terminar bien antes de integrar en main (Tabla 2, columna MAIN).
+JOBS_DE_PRUEBAS = ("build-pruebas", "e2e", "pruebas-herramientas")
 POLITICAS_SIN_PARAMETROS = {"deletion": "bloqueo del borrado", "non_fast_forward": "bloqueo del force push"}
 RAMAS_PROTEGIDAS = ("dev", "test", "main")
 CHECKS_OBLIGATORIOS = ("validar-ramas", "control-seguridad")
@@ -61,6 +56,15 @@ def verificar_modelo(modelo: Path, huella: Path) -> Verificacion:
     if real != esperada:
         return control, False, "la huella SHA256 del modelo no coincide con la de confianza"
     return control, True, f"SHA256 {real[:12]}… igual a la huella de confianza"
+
+
+def verificar_pruebas(resultados: dict) -> Verificacion:
+    """Resultado de las pruebas automatizadas (5.6, paso 3), con el resultado real de cada job (toJSON(needs))."""
+    control = "Pruebas automatizadas"
+    fallidas = [job for job in JOBS_DE_PRUEBAS if objeto(resultados.get(job)).get("result") != "success"]
+    if fallidas:
+        return control, False, "sin éxito: " + ", ".join(fallidas)
+    return control, True, "unitarias, integración, API, autenticación, e2e y herramientas superadas"
 
 
 def verificar_reporte(reporte: dict | None, commit: str | None) -> Verificacion:
@@ -139,13 +143,18 @@ def main() -> int:
     parser.add_argument("--modelo", type=Path, required=True, help="modelo del PR (vulnminer.joblib)")
     parser.add_argument("--huella", type=Path, required=True, help="huella SHA256 de confianza del modelo")
     parser.add_argument("--reporte", type=Path, required=True, help="analisis.json del análisis completo")
+    parser.add_argument("--pruebas", default="{}", help="resultado de los jobs de pruebas: toJSON(needs)")
     parser.add_argument("--reglas", type=Path, required=True, help="carpeta con reglas-<rama>.json de la API")
     args = parser.parse_args()
+    try:
+        resultados = objeto(json.loads(args.pruebas))
+    except ValueError:
+        resultados = {}
 
     commit = commit_del_pr(args.evento)
     verificaciones = [
         verificar_procedencia(args.evento, commit, args.punta_test),
-        PRUEBAS_SUPERADAS,
+        verificar_pruebas(resultados),
         verificar_reporte(cargar_reporte(args.reporte), commit),
         verificar_modelo(args.modelo, args.huella),
         verificar_politicas(args.reglas),

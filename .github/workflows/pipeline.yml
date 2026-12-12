@@ -312,11 +312,13 @@ jobs:
             gh api "repos/$GITHUB_REPOSITORY/rules/branches/$rama" > "$destino" || rm -f "$destino"
           done
       - name: Validar la integración en main
+        env:
+          PRUEBAS: ${{ toJSON(needs) }}
         run: |
           python3 "$RUNNER_TEMP/confiable/scripts/validacion_final.py" \
             --evento "$GITHUB_EVENT_PATH" --punta-test "$(git rev-parse origin/test)" \
             --modelo security/vulnminer/modelos/vulnminer.joblib --huella "$RUNNER_TEMP/huella.sha256" \
-            --reporte "$RUNNER_TEMP/reportes/analisis.json" --reglas "$RUNNER_TEMP/reglas" \
+            --reporte "$RUNNER_TEMP/reportes/analisis.json" --pruebas "$PRUEBAS" --reglas "$RUNNER_TEMP/reglas" \
             | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Único check obligatorio junto con validar-ramas (políticas 3 y 7 de la sección 4.2). Se ejecuta siempre y falla si

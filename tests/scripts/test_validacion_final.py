@@ -19,6 +19,7 @@ import validacion_final  # noqa: E402
 
 COMMIT = "a8c42f1aa0000000000000000000000000000000"
 REPOSITORIO = 123
+PRUEBAS_OK = {job: {"result": "success"} for job in validacion_final.JOBS_DE_PRUEBAS}
 REGLAS_COMPLETAS = [
     {"type": "deletion"},
     {"type": "non_fast_forward"},
@@ -93,6 +94,23 @@ def test_un_evento_invalido_no_pasa_la_procedencia(tmp_path, contenido):
 
     assert validacion_final.commit_del_pr(evento) is None
     assert not validacion_final.verificar_procedencia(evento, COMMIT, COMMIT)[1]
+
+
+@pytest.mark.parametrize("estado", ["failure", "skipped", "cancelled", None])
+@pytest.mark.parametrize("job", validacion_final.JOBS_DE_PRUEBAS)
+def test_cualquier_prueba_sin_exito_bloquea(job, estado):
+    resultados = {**PRUEBAS_OK, job: {"result": estado}}
+    if estado is None:
+        del resultados[job]
+
+    _, aprobado, detalle = validacion_final.verificar_pruebas(resultados)
+
+    assert not aprobado
+    assert job in detalle
+
+
+def test_pruebas_superadas():
+    assert validacion_final.verificar_pruebas(PRUEBAS_OK)[1]
 
 
 @pytest.mark.parametrize(
@@ -205,7 +223,7 @@ def test_sin_reglas_de_una_rama_bloquea(tmp_path):
     assert "main: no se pudieron consultar sus reglas" in detalle
 
 
-def ejecutar(tmp_path: Path, reporte: dict) -> subprocess.CompletedProcess[str]:
+def ejecutar(tmp_path: Path, reporte: dict, pruebas: dict = PRUEBAS_OK) -> subprocess.CompletedProcess[str]:
     modelo = tmp_path / "vulnminer.joblib"
     modelo.write_bytes(b"modelo")
     huella = tmp_path / "vulnminer.joblib.sha256"
@@ -218,6 +236,7 @@ def ejecutar(tmp_path: Path, reporte: dict) -> subprocess.CompletedProcess[str]:
         "--modelo": modelo,
         "--huella": huella,
         "--reporte": ruta_reporte,
+        "--pruebas": json.dumps(pruebas),
         "--reglas": escribir_reglas(tmp_path),
     }
     return subprocess.run(
@@ -241,6 +260,13 @@ def test_todo_correcto_habilita_la_integracion(tmp_path):
     assert resultado.returncode == 0, resultado.stderr
     assert "✅ Validación final superada." in resultado.stdout
     assert resultado.stdout.count("| ✅ |") == 5
+
+
+def test_si_las_pruebas_fallaron_bloquea_aunque_el_job_se_ejecute(tmp_path):
+    resultado = ejecutar(tmp_path, reporte_aprobado(), {**PRUEBAS_OK, "e2e": {"result": "failure"}})
+
+    assert resultado.returncode == 1
+    assert "::error::Pruebas automatizadas: sin éxito: e2e" in resultado.stderr
 
 
 def test_una_verificacion_fallida_bloquea_y_se_registra(tmp_path):
