@@ -41,8 +41,8 @@
 | T3.4 | Notificaciones por Telegram | Jeancarlo | T3.3 | ✅ |
 | T3.5 | Validación final hacia `main` y versión estable | Jeancarlo | T3.2, T3.3 | ✅ |
 | T3.6 | Rulesets, checks obligatorios y CODEOWNERS activos | Alexander | T3.2, T3.3, T3.5 | ✅ |
-| F4 | Escenarios E01–E12 con evidencias | Todos | F1, F2, F3 | 🔄 10 de 12 (E06 y E07 con F5) |
-| F5 | README final, arquitectura, versión v1.0.0 y defensa | Todos | F4 | 🔄 README y arquitectura listos; falta la promoción a `v1.0.0` |
+| F4 | Escenarios E01–E12 con evidencias | Todos | F1, F2, F3 | ✅ 12 de 12 |
+| F5 | README final, arquitectura, versión v1.0.0 y defensa | Todos | F4 | ✅ (el informe y la defensa se presentan fuera del repositorio) |
 
 ### Cronograma
 
@@ -531,8 +531,8 @@ Los PRs de demostración de E02, E03, E04, E05, E08 y E09 **se cierran sin merge
 porque cada integración en `main` crea una release y una sola promoción final deja la versión estable como `v1.0.0`.
 Plantilla y convenciones de capturas en `docs/evidencias/README.md`.
 
-**Avance (12/12):** E01–E05 y E08–E12 ejecutados y documentados en `docs/evidencias/`; quedan E06 y E07, que se
-ejecutan con la promoción final de F5.
+**Avance (12/12):** los doce escenarios están ejecutados y documentados en `docs/evidencias/`. E06 y E07 se
+ejecutaron con la promoción final de F5.
 
 ---
 
@@ -544,12 +544,12 @@ ejecutan con la promoción final de F5.
 | Diagrama de arquitectura (Mermaid) | `docs/ARQUITECTURA.md` | Alexander |
 | Índice de evidencias | `docs/evidencias/README.md` | Alexander |
 | Promoción final dev → test → main y release `v1.0.0` | — | Jeancarlo |
-| Informe final en PDF (LaTeX) con los entregables 1–9 y los escenarios E01–E12, reutilizando las capturas de `docs/evidencias/img/` (acordado el 12/12) | `docs/informe/` | Todos |
+| Informe final en PDF (LaTeX) con los entregables 1–9 y los escenarios E01–E12, reutilizando las capturas de `docs/evidencias/img/` (acordado el 12/12) | Se entrega aparte, fuera del repositorio | Todos |
 
 Commits: `docs(repo): ...` en ramas `feature/f5-<entregable>`.
 
-**Avance (12/12):** README final y `docs/ARQUITECTURA.md` en la rama `feature/f5-documentacion-final`; la
-promoción dev → test → main ejecuta E06 y E07 y crea la release `v1.0.0`.
+**Avance (12/12):** README final y `docs/ARQUITECTURA.md` integrados (PR #33). La promoción dev → test (PR #34) y
+test → main (PR #35) ejecutó E06 y E07, y `release.yml` registró la versión estable `v1.0.0`.
 
 ---
 
