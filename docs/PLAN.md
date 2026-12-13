@@ -42,7 +42,7 @@
 | T3.5 | Validación final hacia `main` y versión estable | Jeancarlo | T3.2, T3.3 | ✅ |
 | T3.6 | Rulesets, checks obligatorios y CODEOWNERS activos | Alexander | T3.2, T3.3, T3.5 | ✅ |
 | F4 | Escenarios E01–E12 con evidencias | Todos | F1, F2, F3 | 🔄 10 de 12 (E06 y E07 con F5) |
-| F5 | README final, arquitectura, versión v1.0.0 y defensa | Todos | F4 | ⬜ |
+| F5 | README final, arquitectura, versión v1.0.0 y defensa | Todos | F4 | 🔄 README y arquitectura listos; falta la promoción a `v1.0.0` |
 
 ### Cronograma
 
@@ -544,10 +544,12 @@ ejecutan con la promoción final de F5.
 | Diagrama de arquitectura (Mermaid) | `docs/ARQUITECTURA.md` | Alexander |
 | Índice de evidencias | `docs/evidencias/README.md` | Alexander |
 | Promoción final dev → test → main y release `v1.0.0` | — | Jeancarlo |
-| Guía de defensa (cada integrante domina todo el flujo) | `docs/DEFENSA.md` | Jeancarlo |
 | Informe final en PDF (LaTeX) con los entregables 1–9 y los escenarios E01–E12, reutilizando las capturas de `docs/evidencias/img/` (acordado el 12/12) | `docs/informe/` | Todos |
 
 Commits: `docs(repo): ...` en ramas `feature/f5-<entregable>`.
+
+**Avance (12/12):** README final y `docs/ARQUITECTURA.md` en la rama `feature/f5-documentacion-final`; la
+promoción dev → test → main ejecuta E06 y E07 y crea la release `v1.0.0`.
 
 ---
 
