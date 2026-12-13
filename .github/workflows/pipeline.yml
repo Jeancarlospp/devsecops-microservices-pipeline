@@ -1,0 +1,384 @@
+name: Pipeline DevSecOps
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+    branches: [dev, test, main]
+
+permissions:
+  contents: read
+
+# Sin shell explícito, GitHub ejecuta los pasos con «bash -e» sin pipefail y el fallo de un comando antes de un «|»
+# (por ejemplo, un control que termina en 1 antes de tee) no haría fallar el paso. «shell: bash» usa -eo pipefail.
+defaults:
+  run:
+    shell: bash
+
+# Un commit nuevo cancela la ejecución anterior del mismo PR. Editar el título o la descripción (edited) no la
+# cancela: la nueva ejecución espera a que termine la que está en curso.
+concurrency:
+  group: pipeline-${{ github.event.pull_request.number }}
+  cancel-in-progress: ${{ github.event.action != 'edited' }}
+
+jobs:
+  validar-ramas:
+    name: validar-ramas
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # El validador sale de dev (código ya revisado), no del PR: modificar scripts/validar_ramas.py en el PR no cambia
+      # el resultado. Se usa dev y no la rama destino porque test y main reciben el script solo al promoverse.
+      # Un PR aún puede editar este workflow; eso lo frenan la aprobación obligatoria y CODEOWNERS en .github/.
+      - name: Descargar el validador de la rama dev
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dev
+          persist-credentials: false
+          sparse-checkout: scripts/validar_ramas.py
+          sparse-checkout-cone-mode: false
+      - name: Preparar Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Validar ramas del PR
+        run: python scripts/validar_ramas.py "$GITHUB_EVENT_PATH"
+
+  build-pruebas:
+    name: Build y pruebas (${{ matrix.servicio }})
+    needs: validar-ramas
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - servicio: auth
+            entorno: node
+            modulos-nativos: bcrypt better-sqlite3
+          - servicio: pedidos
+            entorno: node
+            modulos-nativos: better-sqlite3
+          - servicio: productos
+            entorno: python
+    defaults:
+      run:
+        shell: bash
+        working-directory: services/${{ matrix.servicio }}
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Preparar Node.js
+        if: matrix.entorno == 'node'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: services/${{ matrix.servicio }}/package-lock.json
+      - name: Instalar dependencias de Node.js
+        if: matrix.entorno == 'node'
+        env:
+          MODULOS_NATIVOS: ${{ matrix.modulos-nativos }}
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          read -r -a modulos <<< "$MODULOS_NATIVOS"
+          npm rebuild "${modulos[@]}"
+      - name: Compilar auth
+        if: matrix.servicio == 'auth'
+        run: npm run build
+      - name: Verificar la sintaxis de pedidos
+        if: matrix.servicio == 'pedidos'
+        run: |
+          test -f src/main.js
+          find src -type f -name '*.js' -print0 | xargs -0 -r -n 1 node --check
+      - name: Preparar Python
+        if: matrix.entorno == 'python'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: services/productos/pyproject.toml
+      - name: Construir productos en un entorno virtual
+        if: matrix.entorno == 'python'
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -e '.[dev]'
+          .venv/bin/python -m compileall -q app
+      - name: Pruebas unitarias y de integración de Node.js
+        if: matrix.entorno == 'node'
+        run: |
+          npm run test:unit
+          npm run test:integration
+      - name: Pruebas unitarias y de integración de productos
+        if: matrix.entorno == 'python'
+        run: .venv/bin/python -m pytest tests/unit tests/integration
+      - name: Pruebas de API y autenticación de Node.js
+        if: matrix.entorno == 'node' && (github.base_ref == 'test' || github.base_ref == 'main')
+        run: |
+          npm run test:api
+          npm run test:auth
+      - name: Pruebas de API y autenticación de productos
+        if: matrix.entorno == 'python' && (github.base_ref == 'test' || github.base_ref == 'main')
+        run: .venv/bin/python -m pytest tests/api tests/auth
+
+  e2e:
+    name: Pruebas de extremo a extremo
+    needs: build-pruebas
+    if: github.base_ref == 'test' || github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Preparar Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: services/productos/pyproject.toml
+      - name: Instalar dependencias de las pruebas
+        working-directory: services/productos
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -e '.[dev]'
+      - name: Ejecutar las pruebas con Docker Compose
+        run: python scripts/e2e.py
+
+  pruebas-herramientas:
+    name: Pruebas de security y scripts
+    needs: validar-ramas
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Preparar Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            security/requirements.txt
+            security/requirements-dev.txt
+      - name: Instalar dependencias de las pruebas
+        run: |
+          python -m venv security/.venv
+          security/.venv/bin/python -m pip install -r security/requirements-dev.txt
+      - name: Ejecutar las pruebas del motor y los scripts
+        run: security/.venv/bin/python -m pytest -q security/tests tests/scripts
+
+  analisis-vulnminer:
+    name: analisis-vulnminer
+    needs: validar-ramas
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      REPORTE_VULNMINER: reporte-vulnminer-pr${{ github.event.pull_request.number }}-intento${{ github.run_attempt }}
+    # Para los jobs que dependen del análisis (notificación y validación final). El nombre del artefacto sale de aquí y
+    # no se recalcula: si solo se re-ejecuta la notificación, el número de intento ya no coincide.
+    outputs:
+      codigo: ${{ steps.analisis.outputs.codigo }}
+      reporte: ${{ env.REPORTE_VULNMINER }}
+    steps:
+      # Historial completo: vulnminer compara la rama destino con el PR mediante git diff.
+      - name: Descargar el código del PR con su historial
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # El motor (código, dependencias y huella del modelo) sale de la rama destino, o de dev si la rama destino aún no
+      # tiene security/ (primera promoción), y nunca del PR: un PR no puede debilitar el análisis que lo evalúa. El
+      # modelo sí es el del PR y el motor lo verifica contra la huella de confianza antes de cargarlo, así que un
+      # modelo alterado termina con código 2 (E08) aunque el PR también cambie la huella. Todo queda fuera del
+      # workspace, que controla el PR.
+      - name: Preparar el motor de confianza
+        env:
+          RAMA_DESTINO: ${{ github.base_ref }}
+        run: |
+          origen="origin/$RAMA_DESTINO"
+          git cat-file -e "$origen:security/vulnminer" 2>/dev/null || origen="origin/dev"
+          mkdir -p "$RUNNER_TEMP/confiable"
+          git archive "$origen" security | tar -x -C "$RUNNER_TEMP/confiable"
+          modelo="$RUNNER_TEMP/confiable/security/vulnminer/modelos/vulnminer.joblib"
+          # Si el PR borró el modelo, el motor lo informa como error de ejecución (código 2).
+          if [ -f security/vulnminer/modelos/vulnminer.joblib ]; then
+            cp security/vulnminer/modelos/vulnminer.joblib "$modelo"
+          else
+            rm -f "$modelo"
+          fi
+          echo "Motor, dependencias y huella de $origen; modelo del PR."
+      - name: Preparar Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            security/requirements.txt
+            security/requirements-dev.txt
+      - name: Instalar el motor de análisis
+        env:
+          CARPETA_MOTOR: ${{ runner.temp }}/confiable/security
+        run: |
+          python -m venv "$RUNNER_TEMP/motor"
+          "$RUNNER_TEMP/motor/bin/python" -m pip install -r "$CARPETA_MOTOR/requirements.txt"
+      # Tabla 1 del enunciado: 0 continúa; 1 (vulnerabilidades) y 2 (error del análisis) bloquean el merge.
+      # El código queda en la salida del paso para los pasos siguientes, que se ejecutan aunque este falle.
+      # Hacia dev y test se analizan los cambios del PR; hacia main, el control final de seguridad (sección 5.6)
+      # analiza el proyecto completo para que nada llegue a la versión estable sin revisar.
+      - name: Analizar el PR con vulnminer
+        id: analisis
+        working-directory: ${{ runner.temp }}/confiable/security
+        env:
+          RAMA_DESTINO: ${{ github.base_ref }}
+        run: |
+          alcance=(--base "origin/$RAMA_DESTINO")
+          if [ "$RAMA_DESTINO" = main ]; then
+            alcance=()
+          fi
+          "$RUNNER_TEMP/motor/bin/python" -m vulnminer scan "$GITHUB_WORKSPACE/services" "${alcance[@]}" \
+            --fail-on cualquiera --output "$RUNNER_TEMP/reportes" --max-console 50 \
+            && codigo=0 || codigo=$?
+          echo "codigo=$codigo" >> "$GITHUB_OUTPUT"
+          case "$codigo" in
+            0) echo "Sin vulnerabilidades bloqueantes." ;;
+            1) echo "::error::vulnminer detectó vulnerabilidades que incumplen la política: el merge queda bloqueado."; exit 1 ;;
+            *) echo "::error::vulnminer no pudo completar el análisis (código $codigo): el merge queda bloqueado."; exit 1 ;;
+          esac
+      # Evidencia del análisis (4.3, requisito 10): se publica también cuando hay hallazgos o el análisis falla.
+      - name: Publicar el reporte como artefacto
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.REPORTE_VULNMINER }}
+          path: ${{ runner.temp }}/reportes/
+          retention-days: 30
+      # El resumen también sale de la rama destino (o de dev) para que el PR no pueda mostrar uno falso; solo se usa
+      # el del PR mientras ninguna de las dos lo tenga.
+      - name: Resumir el análisis en el Job Summary
+        if: always()
+        env:
+          CODIGO: ${{ steps.analisis.outputs.codigo }}
+          RAMA_DESTINO: ${{ github.base_ref }}
+        run: |
+          for origen in "origin/$RAMA_DESTINO" origin/dev HEAD; do
+            git show "$origen:scripts/resumen_analisis.py" > "$RUNNER_TEMP/resumen_analisis.py" 2>/dev/null && break
+          done
+          python3 "$RUNNER_TEMP/resumen_analisis.py" "$RUNNER_TEMP/reportes/analisis.json" --codigo "$CODIGO" >> "$GITHUB_STEP_SUMMARY"
+
+  # Sección 5.6 y columna MAIN de la Tabla 2: validación final antes de integrar en main. Solo se ejecuta si las pruebas
+  # y el análisis del proyecto completo terminaron bien; si no, queda omitido y control-seguridad bloquea el merge.
+  validacion-final:
+    name: validacion-final
+    needs: [build-pruebas, e2e, pruebas-herramientas, analisis-vulnminer]
+    if: github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Historial completo: la procedencia se compara con la punta de test y la huella sale de una rama de confianza.
+      - name: Descargar el código del PR con su historial
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Los scripts salen de dev y la huella del modelo de main (o de dev en la primera promoción), igual que el motor
+      # del análisis: el PR no puede cambiar lo que lo evalúa. Todo queda fuera del workspace, que controla el PR.
+      - name: Preparar los scripts y la huella de confianza
+        run: |
+          mkdir -p "$RUNNER_TEMP/confiable" "$RUNNER_TEMP/reglas"
+          git archive origin/dev scripts | tar -x -C "$RUNNER_TEMP/confiable"
+          huella=security/vulnminer/modelos/vulnminer.joblib.sha256
+          origen=origin/main
+          git cat-file -e "$origen:$huella" 2>/dev/null || origen=origin/dev
+          git show "$origen:$huella" > "$RUNNER_TEMP/huella.sha256"
+          echo "Scripts de origin/dev; huella del modelo de $origen."
+      - name: Descargar el reporte del análisis completo
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.analisis-vulnminer.outputs.reporte }}
+          path: ${{ runner.temp }}/reportes
+      # Reglas activas de cada rama protegida (solo lectura: el GITHUB_TOKEN no puede cambiarlas). Si la consulta
+      # falla, falta el archivo y la validación lo informa como incumplimiento.
+      - name: Consultar las reglas de protección de dev, test y main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for rama in dev test main; do
+            destino="$RUNNER_TEMP/reglas/reglas-$rama.json"
+            gh api "repos/$GITHUB_REPOSITORY/rules/branches/$rama" > "$destino" || rm -f "$destino"
+          done
+      - name: Validar la integración en main
+        env:
+          PRUEBAS: ${{ toJSON(needs) }}
+        run: |
+          python3 "$RUNNER_TEMP/confiable/scripts/validacion_final.py" \
+            --evento "$GITHUB_EVENT_PATH" --punta-test "$(git rev-parse origin/test)" \
+            --modelo security/vulnminer/modelos/vulnminer.joblib --huella "$RUNNER_TEMP/huella.sha256" \
+            --reporte "$RUNNER_TEMP/reportes/analisis.json" --pruebas "$PRUEBAS" --reglas "$RUNNER_TEMP/reglas" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # Único check obligatorio junto con validar-ramas (políticas 3 y 7 de la sección 4.2). Se ejecuta siempre y falla si
+  # algún control falló, se canceló o se omitió sin corresponder a la rama destino: un job omitido cuenta como exitoso
+  # para GitHub, así que exigir directamente cada job dejaría pasar un control que no se ejecutó (actividad 13 de 4.4).
+  control-seguridad:
+    name: control-seguridad
+    needs: [validar-ramas, build-pruebas, e2e, pruebas-herramientas, analisis-vulnminer, validacion-final]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # El control sale de dev, como el validador: un PR no puede relajar la lista de controles obligatorios.
+      - name: Descargar el control de la rama dev
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dev
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Evaluar los controles obligatorios
+        env:
+          RESULTADOS: ${{ toJSON(needs) }}
+          RAMA_DESTINO: ${{ github.base_ref }}
+        run: |
+          echo "$RESULTADOS" | python3 scripts/control_seguridad.py --destino "$RAMA_DESTINO" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # Sección 4.5: avisa al grupo de Telegram cuando el análisis bloquea el PR (vulnerabilidades o error). El bloqueo no
+  # depende de este job: lo marca analisis-vulnminer, y un fallo de Telegram solo queda como advertencia (E12).
+  # No avisa si vulnminer aprobó (código 0) y falló un paso posterior, ni cuando solo se edita el título o la
+  # descripción del PR (edited): el mismo commit ya se notificó.
+  notificar-telegram:
+    name: notificar-telegram
+    needs: analisis-vulnminer
+    if: >-
+      always() && needs.analisis-vulnminer.result == 'failure'
+      && needs.analisis-vulnminer.outputs.codigo != '0' && github.event.action != 'edited'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      # El notificador sale de dev, como el validador: el código del PR nunca se ejecuta junto a los secretos, que
+      # GitHub tampoco entrega a PRs desde forks.
+      - name: Descargar el notificador de la rama dev
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dev
+          persist-credentials: false
+          sparse-checkout: scripts
+      # Si el análisis falló antes de generar el reporte no hay artefacto; el mensaje usa entonces los datos del evento.
+      - name: Descargar el reporte del análisis
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.analisis-vulnminer.outputs.reporte }}
+          path: ${{ runner.temp }}/reportes
+      # Las credenciales (GitHub Secrets, 4.5.2) solo existen en este paso.
+      - name: Enviar la notificación a Telegram
+        env:
+          CODIGO: ${{ needs.analisis-vulnminer.outputs.codigo }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python3 scripts/notificar_telegram.py "$RUNNER_TEMP/reportes/analisis.json" --codigo "$CODIGO"
