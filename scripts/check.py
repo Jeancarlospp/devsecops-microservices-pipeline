@@ -10,16 +10,17 @@ Uso (desde la raíz del repositorio):
 
 Controles:
   1. pre-commit sobre los archivos cambiados (formato, YAML/JSON, claves privadas, ruff).
-  2. Por cada microservicio cambiado: lint, formato y pruebas.
+  2. Por cada microservicio cambiado: lint, formato y pruebas. Si cambió security/, las pruebas del motor.
   3. Código duplicado con jscpd (umbral en .jscpd.json).
   4. Skills sincronizadas entre .agents/skills y .claude/skills.
-  5. vulnminer sobre los cambios: 0 hallazgos (cuando exista security/vulnminer).
+  5. vulnminer sobre los archivos de services/ que cambiaron (todo services/ con --todo): 0 hallazgos.
 """
 
 from __future__ import annotations
 
 import argparse
 import filecmp
+import json
 import os
 import shutil
 import subprocess
@@ -247,42 +248,74 @@ def control_skills() -> Control:
     return control
 
 
-def control_vulnminer(base: str | None) -> Control:
-    control = Control("vulnminer (0 hallazgos)")
-    if not CARPETA_VULNMINER.exists():
-        control.estado, control.detalle = (
-            "OMITIDO",
-            "el motor se incorpora en la tarea T1.1",
-        )
+def control_pruebas_motor(archivos: list[str], todos: bool) -> Control:
+    control = Control("pruebas del motor (security/tests)")
+    if not (RAIZ / "security" / "tests").exists():
+        control.estado, control.detalle = "OMITIDO", "aún no existe security/tests"
         return control
-    # Interfaz acordada en docs/PLAN.md (tareas T1.2 a T1.5).
+    if not todos and not any(a.startswith("security/") for a in archivos):
+        control.estado, control.detalle = "OMITIDO", "security/ no cambió"
+        return control
     python = python_de(RAIZ / "security")
+    codigo, salida = ejecutar([python, "-m", "pytest", "-q", "security/tests"])
+    if codigo != 0:
+        control.estado = "FALLA"
+        control.detalle = "fallaron las pruebas (ver docs/PLAN.md, «Entornos de Python»)"
+        control.salida = ultimas_lineas(salida)
+    else:
+        control.detalle = ultimas_lineas(salida, 1)[0] if salida else "OK"
+    return control
+
+
+def control_vulnminer(base: str | None, todos: bool) -> Control:
+    """Analiza services/ con el motor del repositorio, como lo hará el pipeline.
+
+    Con una base de comparación solo revisa los archivos modificados (modo diff). Revisa todo services/
+    con --todo, sin remoto o si hay cambios sin commit (el modo diff solo ve commits).
+    Decide por el código de salida (Tabla 1 del enunciado).
+    """
+    control = Control("vulnminer (0 hallazgos en services/)")
+    if not CARPETA_VULNMINER.exists():
+        control.estado, control.detalle = "OMITIDO", "el motor se incorpora en la tarea T1.1"
+        return control
+    if not CARPETA_SERVICIOS.exists():
+        control.estado, control.detalle = "OMITIDO", "aún no existe services/"
+        return control
+    carpeta_reporte = RAIZ / "reportes" / "check"
+    reporte = carpeta_reporte / "analisis.json"
+    reporte.unlink(missing_ok=True)
     comando = [
-        python,
+        python_de(RAIZ / "security"),
         "-m",
         "vulnminer",
         "scan",
-        ".",
+        str(CARPETA_SERVICIOS),
+        "--format",
+        "json",
+        "--output",
+        str(carpeta_reporte),
         "--fail-on",
         "cualquiera",
-        "--output",
-        "reportes",
         "-q",
     ]
-    if base:
-        comando[5:5] = ["--base", base]
-    codigo, salida = ejecutar(comando, env={"PYTHONPATH": str(RAIZ / "security")})
-    if codigo == 1:
-        control.estado, control.detalle = "FALLA", "hay hallazgos; revisa reportes/"
-    elif codigo != 0:
-        control.estado, control.detalle = (
-            "FALLA",
-            f"error de ejecución (código {codigo})",
-        )
-    else:
-        control.detalle = "sin hallazgos"
-    if codigo != 0:
+    sin_commit = bool(git("status", "--porcelain", "--", "services").strip())
+    modo_diff = bool(base) and not todos and not sin_commit
+    if modo_diff:
+        comando += ["--base", base]
+    codigo, salida = ejecutar(comando, cwd=RAIZ / "security")
+    if codigo not in (0, 1) or not reporte.exists():
+        control.estado, control.detalle = "FALLA", f"error de ejecución del motor (código {codigo})"
         control.salida = ultimas_lineas(salida)
+        return control
+    resumen = json.loads(reporte.read_text(encoding="utf-8"))["resumen"]
+    if codigo == 1:
+        control.estado = "FALLA"
+        control.detalle = f"{resumen['hallazgos']} hallazgo(s); revisa reportes/check/analisis.json"
+    else:
+        alcance = (
+            "modificados" if modo_diff else "de services/, hay cambios sin commit" if sin_commit else "de services/"
+        )
+        control.detalle = f"sin hallazgos ({resumen['archivos_analizados']} archivo(s) {alcance})"
     return control
 
 
@@ -331,7 +364,12 @@ def main() -> int:
             "ningún servicio cambió (usa --todo para revisarlos todos)",
         )
     ]
-    controles += [control_duplicados(), control_skills(), control_vulnminer(base)]
+    controles += [
+        control_duplicados(),
+        control_skills(),
+        control_pruebas_motor(archivos, args.todo),
+        control_vulnminer(base, args.todo),
+    ]
 
     imprimir(controles, base)
     fallas = [c for c in controles if c.estado == "FALLA"]

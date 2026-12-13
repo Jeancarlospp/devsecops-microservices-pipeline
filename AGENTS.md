@@ -59,7 +59,8 @@ Una tarea del PLAN = una rama `feature/<id>-<nombre>` = un Pull Request hacia `d
 1. **Skill `iniciar-tarea`**: actualiza `dev`, crea la rama, carga contexto (enunciado + PLAN + grafo)
    y lista los criterios de aceptación **antes** de programar.
 2. Implementa en commits pequeños (ver sección 7). Cada funcionalidad va con sus pruebas en el mismo commit.
-3. **Skill `cerrar-tarea`**: ejecuta la puerta de calidad, la revisión de calidad, hace push y abre el PR.
+3. **Skill `cerrar-tarea`**: ejecuta la puerta de calidad y la revisión de calidad, y entrega el título y la
+   descripción del PR. El push y el PR (desde la web de GitHub) los hace la persona.
 
 ## 5. Definition of Done (regla dura)
 
@@ -130,6 +131,9 @@ Una tarea se marca ✅ en `docs/PLAN.md` solo cuando su PR está mergeado en `de
 ## 9. Prohibido para la IA
 
 - `git push` o `git commit` directos a `dev`, `test` o `main`.
+- Cualquier `git push` (también de ramas `feature/*`) y crear PRs con `gh pr create`: el push y el PR
+  los hace la persona; el PR se crea desde la web de GitHub.
+- Agregar `Co-Authored-By` u otra línea que atribuya un commit a la IA: los commits son solo del integrante.
 - `git push --force`, `git commit --no-verify`, `git reset --hard` sobre trabajo de otros.
 - Modificar `.github/`, `security/`, `scripts/`, `AGENTS.md`, `CLAUDE.md`, `.agents/` o `.claude/` si la
   tarea actual no lo indica explícitamente (estas rutas tienen dueños en `.github/CODEOWNERS`).
