@@ -20,7 +20,7 @@ en verde.
 
 | # | Entregable | Ubicación |
 |---|---|---|
-| 1 | Repositorio | <https://github.com/Jeancarlospp/devsecops-microservices-pipeline> |
+| 1 | Repositorio | <https://github.com/Jeancarlospp/devsecops-microservices-pipeline> · versión estable [`v1.0.0`](https://github.com/Jeancarlospp/devsecops-microservices-pipeline/releases/tag/v1.0.0) |
 | 2 | Modelo de minería de datos y su motor de ejecución | [`security/`](security/README.md) (modelo en `security/vulnminer/modelos/`) |
 | 3 | Workflows de GitHub Actions | [`pipeline.yml`](.github/workflows/pipeline.yml) y [`release.yml`](.github/workflows/release.yml) |
 | 4 | Protección de ramas | [`docs/RAMAS.md`](docs/RAMAS.md) y la exportación [`proteccion-ramas-principales.json`](docs/rulesets/proteccion-ramas-principales.json) |
